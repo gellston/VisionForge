@@ -6,8 +6,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1205,6 +1209,322 @@ void shape_matcher::clear_template() noexcept
         impl_->rotated_levels.clear();
     }
 }
+// ---------------------------------------------------------------------------
+// matcher file serialisation
+//
+// Fixed width and little-endian on purpose: size_t is 8 bytes on x64 and 4 on
+// x86, so dumping shape_match_options as raw bytes would make a file written
+// by one build unreadable by the other. Every field is written at an explicit
+// width instead, which also makes the format independent of the struct layout.
+// ---------------------------------------------------------------------------
+namespace
+{
+constexpr std::uint8_t matcher_magic[8] = {'V', 'F', 'S', 'M', 'A', 'T', 'C', 'H'};
+constexpr std::uint32_t matcher_version = 1;
+// Bounds a corrupt file can claim before we would reserve for it. Real counts
+// are far below these: pyramid_levels <= 16, features <= 4096, angles <= 4095.
+constexpr std::uint32_t max_serialised_levels = 16;
+constexpr std::uint32_t max_serialised_features = 1u << 20;
+constexpr std::uint32_t max_serialised_angles = 4096;
+
+void put_bytes(std::vector<std::uint8_t>& out, const std::uint8_t* data, std::size_t size)
+{
+    out.insert(out.end(), data, data + size);
+}
+
+void put_u8(std::vector<std::uint8_t>& out, std::uint8_t value) { out.push_back(value); }
+
+void put_u32(std::vector<std::uint8_t>& out, std::uint32_t value)
+{
+    for (int i = 0; i < 4; ++i)
+        out.push_back(static_cast<std::uint8_t>((value >> (i * 8)) & 0xffu));
+}
+
+void put_u64(std::vector<std::uint8_t>& out, std::uint64_t value)
+{
+    for (int i = 0; i < 8; ++i)
+        out.push_back(static_cast<std::uint8_t>((value >> (i * 8)) & 0xffu));
+}
+
+void put_f64(std::vector<std::uint8_t>& out, double value)
+{
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &value, sizeof bits);
+    put_u64(out, bits);
+}
+
+struct bin_reader
+{
+    const std::uint8_t* data;
+    std::size_t size;
+    std::size_t pos = 0;
+
+    void need(std::size_t count) const
+    {
+        if (count > size - pos)
+            throw std::runtime_error("Matcher file is truncated");
+    }
+
+    std::uint8_t u8()
+    {
+        need(1);
+        return data[pos++];
+    }
+
+    std::uint32_t u32()
+    {
+        need(4);
+        std::uint32_t value = 0;
+        for (int i = 0; i < 4; ++i)
+            value |= static_cast<std::uint32_t>(data[pos + i]) << (i * 8);
+        pos += 4;
+        return value;
+    }
+
+    std::uint64_t u64()
+    {
+        need(8);
+        std::uint64_t value = 0;
+        for (int i = 0; i < 8; ++i)
+            value |= static_cast<std::uint64_t>(data[pos + i]) << (i * 8);
+        pos += 8;
+        return value;
+    }
+
+    double f64()
+    {
+        const auto bits = u64();
+        double value = 0.0;
+        std::memcpy(&value, &bits, sizeof value);
+        return value;
+    }
+
+    void bytes(std::uint8_t* out, std::size_t count)
+    {
+        need(count);
+        std::memcpy(out, data + pos, count);
+        pos += count;
+    }
+};
+
+void write_options(std::vector<std::uint8_t>& out, const shape_match_options& value)
+{
+    put_u64(out, static_cast<std::uint64_t>(value.pyramid_levels));
+    put_f64(out, value.rotation_min_degrees);
+    put_f64(out, value.rotation_max_degrees);
+    put_f64(out, value.rotation_step_degrees);
+    put_f64(out, value.minimum_score);
+    put_f64(out, value.gradient_threshold);
+    put_u64(out, static_cast<std::uint64_t>(value.maximum_features));
+    put_u64(out, static_cast<std::uint64_t>(value.candidate_count));
+    put_u64(out, static_cast<std::uint64_t>(value.refine_position_radius));
+    put_u64(out, static_cast<std::uint64_t>(value.refine_angle_steps));
+    put_u64(out, static_cast<std::uint64_t>(value.edge_count_threshold));
+    put_u8(out, value.direct_refine ? 1u : 0u);
+}
+
+shape_match_options read_options(bin_reader& reader)
+{
+    shape_match_options value;
+    const auto pyramid_levels = reader.u64();
+    value.pyramid_levels = static_cast<std::size_t>(pyramid_levels);
+    value.rotation_min_degrees = reader.f64();
+    value.rotation_max_degrees = reader.f64();
+    value.rotation_step_degrees = reader.f64();
+    value.minimum_score = reader.f64();
+    value.gradient_threshold = reader.f64();
+    value.maximum_features = static_cast<std::size_t>(reader.u64());
+    value.candidate_count = static_cast<std::size_t>(reader.u64());
+    value.refine_position_radius = static_cast<std::size_t>(reader.u64());
+    value.refine_angle_steps = static_cast<std::size_t>(reader.u64());
+    value.edge_count_threshold = static_cast<std::size_t>(reader.u64());
+    value.direct_refine = reader.u8() != 0;
+    return value;
+}
+
+void write_feature(std::vector<std::uint8_t>& out, const feature& value)
+{
+    put_f64(out, value.x);
+    put_f64(out, value.y);
+    put_f64(out, value.nx);
+    put_f64(out, value.ny);
+}
+
+feature read_feature(bin_reader& reader)
+{
+    feature value;
+    value.x = reader.f64();
+    value.y = reader.f64();
+    value.nx = reader.f64();
+    value.ny = reader.f64();
+    return value;
+}
+
+// A count the file claims can be huge; check it against what the format can
+// possibly hold before reserving, so a corrupt file fails instead of trying to
+// allocate gigabytes.
+std::size_t checked_count(std::uint64_t claimed, std::uint64_t limit, const char* what)
+{
+    if (claimed > limit)
+        throw std::runtime_error(std::string("Matcher file has an implausible ") + what);
+    return static_cast<std::size_t>(claimed);
+}
+} // namespace
+
+void shape_matcher::save(const std::string& path) const
+{
+    if (!has_template())
+        throw std::logic_error("No template to save");
+
+    std::vector<std::uint8_t> out;
+    out.reserve(256 + impl_->model.size() * 64 + impl_->rotated_levels.size() * 1024);
+    put_bytes(out, matcher_magic, sizeof matcher_magic);
+    put_u32(out, matcher_version);
+    write_options(out, impl_->settings);
+
+    put_u32(out, static_cast<std::uint32_t>(impl_->model.size()));
+    for (const auto& level : impl_->model)
+    {
+        put_f64(out, level.center_x);
+        put_f64(out, level.center_y);
+        put_f64(out, level.half_width);
+        put_f64(out, level.half_height);
+        put_u32(out, static_cast<std::uint32_t>(level.features.size()));
+        for (const auto& value : level.features)
+            write_feature(out, value);
+    }
+
+    put_u32(out, static_cast<std::uint32_t>(impl_->rotated_levels.size()));
+    for (const auto& level : impl_->rotated_levels)
+    {
+        put_u32(out, static_cast<std::uint32_t>(level.size()));
+        for (const auto& rotated : level)
+        {
+            put_f64(out, rotated.min_x);
+            put_f64(out, rotated.max_x);
+            put_f64(out, rotated.min_y);
+            put_f64(out, rotated.max_y);
+            put_u32(out, static_cast<std::uint32_t>(rotated.features.size()));
+            for (const auto& value : rotated.features)
+                write_feature(out, value);
+            for (const auto corner : {rotated.top_left, rotated.top_right,
+                                      rotated.bottom_left, rotated.bottom_right})
+            {
+                put_f64(out, corner.x);
+                put_f64(out, corner.y);
+            }
+        }
+    }
+
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file)
+        throw std::runtime_error("Cannot open '" + path + "' for writing");
+    file.write(reinterpret_cast<const char*>(out.data()),
+               static_cast<std::streamsize>(out.size()));
+    if (!file)
+        throw std::runtime_error("Failed to write '" + path + "'");
+}
+
+void shape_matcher::load(const std::string& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw std::runtime_error("Cannot open '" + path + "' for reading");
+    const std::vector<std::uint8_t> in((std::istreambuf_iterator<char>(file)),
+                                       std::istreambuf_iterator<char>());
+    if (in.empty())
+        throw std::runtime_error("'" + path + "' is empty");
+
+    bin_reader reader{in.data(), in.size(), 0};
+
+    std::uint8_t magic[sizeof matcher_magic] = {};
+    reader.bytes(magic, sizeof magic);
+    if (std::memcmp(magic, matcher_magic, sizeof magic) != 0)
+        throw std::runtime_error("'" + path + "' is not a VisionForge matcher file");
+    if (const auto version = reader.u32(); version != matcher_version)
+        throw std::runtime_error("Unsupported matcher file version " + std::to_string(version));
+
+    const auto settings = read_options(reader);
+
+    std::vector<model_level> model;
+    const auto level_count = checked_count(reader.u32(), max_serialised_levels, "level count");
+    if (level_count == 0)
+        throw std::runtime_error("Matcher file has no template");
+    model.reserve(level_count);
+    for (std::size_t i = 0; i < level_count; ++i)
+    {
+        model_level level;
+        level.center_x = reader.f64();
+        level.center_y = reader.f64();
+        level.half_width = reader.f64();
+        level.half_height = reader.f64();
+        const auto count = checked_count(reader.u32(), max_serialised_features, "feature count");
+        level.features.reserve(count);
+        for (std::size_t j = 0; j < count; ++j)
+            level.features.push_back(read_feature(reader));
+        model.push_back(std::move(level));
+    }
+
+    std::vector<std::vector<rotated_model>> rotated_levels;
+    const auto rotated_count = checked_count(reader.u32(), max_serialised_levels, "level count");
+    if (rotated_count != level_count)
+        throw std::runtime_error("Matcher file level counts disagree");
+    rotated_levels.reserve(rotated_count);
+    for (std::size_t i = 0; i < rotated_count; ++i)
+    {
+        std::vector<rotated_model> level;
+        const auto angles = checked_count(reader.u32(), max_serialised_angles, "angle count");
+        if (angles == 0)
+            throw std::runtime_error("Matcher file has no rotation angles");
+        level.reserve(angles);
+        for (std::size_t a = 0; a < angles; ++a)
+        {
+            rotated_model rotated;
+            rotated.min_x = reader.f64();
+            rotated.max_x = reader.f64();
+            rotated.min_y = reader.f64();
+            rotated.max_y = reader.f64();
+            const auto count = checked_count(reader.u32(), max_serialised_features,
+                                             "feature count");
+            rotated.features.reserve(count);
+            for (std::size_t j = 0; j < count; ++j)
+                rotated.features.push_back(read_feature(reader));
+            for (auto& corner : {&rotated.top_left, &rotated.top_right,
+                                 &rotated.bottom_left, &rotated.bottom_right})
+            {
+                corner->x = reader.f64();
+                corner->y = reader.f64();
+            }
+            level.push_back(std::move(rotated));
+        }
+        rotated_levels.push_back(std::move(level));
+    }
+
+    // The rotation cache has to line up with what the settings would produce,
+    // and validate_options rejects values match() could not use. Both run before
+    // anything is committed, so a bad file leaves this matcher alone.
+    try
+    {
+        validate_options(settings);
+    }
+    catch (const std::invalid_argument& error)
+    {
+        throw std::runtime_error(std::string("Matcher file has invalid options: ") + error.what());
+    }
+    if (settings.pyramid_levels != model.size())
+        throw std::runtime_error("Matcher file level count does not match pyramid_levels");
+    const auto expected_angles = make_angles(settings).size();
+    for (const auto& level : rotated_levels)
+        if (level.size() != expected_angles)
+            throw std::runtime_error("Matcher file angle count does not match the rotation range");
+
+    // Built and checked before the swap: every failure above left impl_ as it was.
+    auto next = std::make_unique<impl>(settings);
+    next->model = std::move(model);
+    next->rotated_levels = std::move(rotated_levels);
+    impl_ = std::move(next);
+}
+
 bool shape_matcher::has_template() const noexcept { return impl_ && !impl_->model.empty(); }
 shape_match_options shape_matcher::options() const noexcept
 {

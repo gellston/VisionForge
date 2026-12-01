@@ -250,3 +250,34 @@ for (const auto& box : boxes)
 레벨당 최대 약 1.1 MiB이므로, `maximum_features`를 크게 올리면 캐시 크기도 그만큼 커집니다.
 
 스마트 포인터 별칭은 `shape_matcher::shared_shape_matcher`, `shared_const_shape_matcher`, `unique_shape_matcher`입니다.
+
+### 템플릿 저장/불러오기
+
+`save(path)`는 `set_template()`이 계산한 결과를 통째로 파일로 씁니다 — **옵션, 레벨별 템플릿 특징,
+회전 캐시 전부**입니다. `load(path)`를 호출한 매처는 `set_template()`을 다시 할 필요 없이 바로
+매칭을 시작하며, `has_template()`도 `true`가 됩니다.
+
+```cpp
+shape_matcher matcher(options);
+matcher.set_template(template_image);
+matcher.save("template.vfm");          // 옵션 + 템플릿 특징 + 회전 캐시
+
+shape_matcher restored;                // 기본 옵션
+restored.load("template.vfm");         // 파일의 옵션으로 교체됨
+auto result = restored.match(source);  // set_template() 없이 바로 동작
+```
+
+- **원본 템플릿 이미지는 포함되지 않습니다.** `set_template()`이 원본 픽셀을 보관하지 않으므로,
+  파일에 들어가는 건 추출된 특징뿐입니다. 원본이 필요하면 따로 보관하세요.
+- **형식은 고정폭 + little-endian**이라 x64에서 쓴 파일을 x86에서 읽을 수 있습니다.
+  `size_t`가 두 아키텍처에서 크기가 달라 구조체를 통째로 덤프하는 방식은 쓰지 않습니다.
+- **옵션은 파일 값으로 대체**됩니다. `load()` 후 `options()`는 파일의 값을 반환합니다.
+- **실패 시 자기 상태는 그대로입니다.** 새 상태를 전부 파싱·검증한 뒤에 마지막에 swap하므로,
+  잘못된 파일은 `std::runtime_error`를 던지고 매처는 이전 상태를 유지합니다.
+  검증 항목: 매직·버전, 옵션 유효성(`validate_options`), 레벨 수 = `pyramid_levels`,
+  각도 수 = 회전 범위 기준 개수, 비정상 크기 카운트 거부.
+- `save()`는 템플릿이 없으면 `std::logic_error`를 던집니다.
+
+```cpp
+// 파일 크기 예: 3레벨 · 72각도 · 특징 최대 512 → 약 184 KB
+```

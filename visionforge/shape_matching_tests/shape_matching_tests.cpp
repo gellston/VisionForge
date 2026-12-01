@@ -5,9 +5,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #ifdef _MSC_VER
 #include <crtdbg.h>
@@ -517,6 +521,113 @@ void test_direct_refine()
         std::cout << "direct_refine is " << (progressive_total / direct_total) << "x faster\n";
 }
 
+// save()/load() have to round-trip everything set_template() computed: a loaded
+// matcher must match identically without re-running set_template(), keep the
+// options it was saved with, and refuse a bad file without touching its own
+// state. The temp file lands in the working directory (the build output dir).
+void test_serialisation()
+{
+    const auto path = std::string("vf_serialisation_test.bin");
+
+    shape_match_options saved_options;
+    saved_options.pyramid_levels = 3;
+    saved_options.rotation_min_degrees = -45.0;
+    saved_options.rotation_max_degrees = 45.0;
+    saved_options.rotation_step_degrees = 5.0;
+    saved_options.minimum_score = 0.65;
+    saved_options.candidate_count = 24;
+    saved_options.direct_refine = true;
+
+    const auto model = pattern();
+    const auto placed = scene(model, 54.0, 49.0, 30.0);
+
+    shape_matcher original(saved_options);
+    original.set_template(model);
+    const auto expected = original.match(placed);
+    const auto expected_corners = original.rotated_template_corners();
+    original.save(path);
+
+    // A default-constructed matcher carries none of the saved settings, so the
+    // loaded options can only come from the file.
+    shape_matcher restored;
+    require(!restored.has_template(), "Fresh matcher unexpectedly has a template");
+    restored.load(path);
+    require(restored.has_template(), "Template not restored");
+    const auto got = restored.options();
+    require(got.pyramid_levels == saved_options.pyramid_levels, "pyramid_levels not restored");
+    require(got.candidate_count == saved_options.candidate_count, "candidate_count not restored");
+    require(got.direct_refine == saved_options.direct_refine, "direct_refine not restored");
+    require(got.rotation_min_degrees == saved_options.rotation_min_degrees,
+            "rotation_min not restored");
+    require(got.minimum_score == saved_options.minimum_score, "minimum_score not restored");
+
+    const auto actual = restored.match(placed);
+    require(actual.found == expected.found, "found flag differs after load");
+    require(actual.score == expected.score, "score differs after load");
+    require(actual.x == expected.x && actual.y == expected.y,
+            "centre differs after load");
+    require(actual.angle_degrees == expected.angle_degrees, "angle differs after load");
+    const auto actual_corners = restored.rotated_template_corners();
+    require(actual_corners.size() == expected_corners.size(), "corner count differs after load");
+    for (std::size_t i = 0; i < actual_corners.size(); ++i)
+        require(std::memcmp(&actual_corners[i], &expected_corners[i],
+                            sizeof(shape_rotation_corners)) == 0,
+                "rotation corners differ after load");
+    std::cout << "serialisation round trip: score=" << actual.score << " center="
+              << actual.x << "," << actual.y << " angle="
+              << actual.angle_degrees << " levels=" << got.pyramid_levels
+              << " angles=" << actual_corners.size() << "\n";
+
+    // Saving with no template is a caller mistake, not a file problem.
+    shape_matcher empty;
+    bool threw = false;
+    try { empty.save(path); } catch (const std::logic_error&) { threw = true; }
+    require(threw, "save() without a template did not throw");
+
+    // Every bad-file case has to throw and leave the loaded state alone.
+    const auto check_rejected = [&](const std::string& what) {
+        std::ofstream blob(what, std::ios::binary | std::ios::trunc);
+        blob << "this is not a matcher file at all, just plain text padding";
+        blob.close();
+        threw = false;
+        try { restored.load(what); } catch (const std::runtime_error&) { threw = true; }
+        require(threw, "load() accepted a non-matcher file");
+        require(restored.has_template(), "Rejected load cleared the template");
+        const auto after = restored.match(placed);
+        require(after.score == expected.score && after.x == expected.x,
+                "Rejected load disturbed the matcher state");
+        std::remove(what.c_str());
+    };
+    check_rejected("vf_serialisation_garbage.bin");
+
+    // Truncated: valid header, body cut short.
+    {
+        std::ifstream in(path, std::ios::binary);
+        const std::vector<char> bytes((std::istreambuf_iterator<char>(in)),
+                                       std::istreambuf_iterator<char>());
+        in.close();
+        const auto cut = std::string("vf_serialisation_cut.bin");
+        std::ofstream out(cut, std::ios::binary | std::ios::trunc);
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size() / 2));
+        out.close();
+        threw = false;
+        try { restored.load(cut); } catch (const std::runtime_error&) { threw = true; }
+        require(threw, "load() accepted a truncated file");
+        std::remove(cut.c_str());
+    }
+
+    threw = false;
+    try { restored.load("vf_serialisation_missing.bin"); }
+    catch (const std::runtime_error&) { threw = true; }
+    require(threw, "load() of a missing file did not throw");
+
+    {
+        std::ifstream in(path, std::ios::binary | std::ios::ate);
+        std::cout << "matcher file: " << path << " = " << in.tellg() << " bytes\n";
+    }
+    std::remove(path.c_str());
+}
+
 void test_border_object()
 {
     const auto model = pattern();
@@ -562,6 +673,7 @@ int main()
           test_full_rotation_range(); test_refine_options(); test_edge_count_threshold();
           test_border_object();
           test_direct_refine();
+          test_serialisation();
           test_validation();
     }
     catch (const std::exception& error)

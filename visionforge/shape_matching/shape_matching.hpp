@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace visionforge::v1
@@ -106,6 +107,25 @@ public:
     // One entry per configured rotation angle, in the order match() searches them.
     // Empty when no template is set. Corners are relative to the template center.
     [[nodiscard]] visionforge_shape_api std::vector<shape_rotation_corners> rotated_template_corners() const;
+
+    // Writes everything set_template() computed: the options, the per-level
+    // template features and the whole rotation cache. A matcher restored by
+    // load() matches straight away without re-running set_template().
+    // The raw template image is deliberately not part of the file -- set_template()
+    // keeps only the features it extracted, never the input pixels.
+    // Throws std::logic_error when no template is set, std::runtime_error when
+    // the file cannot be written.
+    visionforge_shape_api void save(const std::string& path) const;
+
+    // Reads what save() wrote and replaces this matcher's state with it, options
+    // included, so options() reflects the loaded file rather than the constructor.
+    // The file format is fixed width and little-endian, so a file written on x64
+    // loads on x86 and the other way round.
+    // Throws std::runtime_error when the file cannot be read, is not a matcher
+    // file, has an unsupported version, or fails a consistency check. The
+    // matcher's own state is untouched in every failure case -- the new state is
+    // built first and swapped in only once it has passed every check.
+    visionforge_shape_api void load(const std::string& path);
 
 private:
     struct impl;
