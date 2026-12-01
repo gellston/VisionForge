@@ -41,6 +41,19 @@ struct shape_match_options
     // coarse position carries is 2^(pyramid_levels - 1) finest-level pixels, so
     // raise refine_position_radius if matches start being missed.
     bool direct_refine = false;
+    // How many objects match() may return, highest score first. Every result
+    // passes minimum_score and non-maximum suppression. 1 gives the single-best
+    // behaviour this function had when it returned one struct.
+    std::size_t max_matches = 8;
+    // Non-maximum suppression works on the centre: a candidate is dropped as a
+    // duplicate of a kept result when it is within nms_radius pixels of it and
+    // within nms_angle_degrees of its rotation. 0 computes the radius as half
+    // the template's diagonal, so it scales with the template.
+    // A candidate at the same place but a much wider angle is NOT suppressed:
+    // the same spot can hold a shape turned differently, which is a separate
+    // object, so only the angle decides that.
+    std::size_t nms_radius = 0;
+    double nms_angle_degrees = 30.0;
 };
 
 struct shape_match_point
@@ -102,7 +115,12 @@ public:
     visionforge_shape_api void clear_template() noexcept;
     [[nodiscard]] visionforge_shape_api bool has_template() const noexcept;
     [[nodiscard]] visionforge_shape_api shape_match_options options() const noexcept;
-    [[nodiscard]] visionforge_shape_api shape_match_result match(const image& source) const;
+    // Returns every distinct object found, best score first. Each result has
+    // passed minimum_score and non-maximum suppression, so the same object
+    // detected at several positions or angles appears once. Empty means nothing
+    // matched. Raises logic_error before a template is set and invalid_argument
+    // for a bad source or options.
+    [[nodiscard]] visionforge_shape_api std::vector<shape_match_result> match(const image& source) const;
 
     // One entry per configured rotation angle, in the order match() searches them.
     // Empty when no template is set. Corners are relative to the template center.

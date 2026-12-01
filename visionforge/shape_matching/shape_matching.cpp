@@ -234,6 +234,10 @@ void validate_options(const shape_match_options& value)
         || value.maximum_features < 4 || value.maximum_features > 4096
         || value.refine_position_radius > 256 || value.refine_angle_steps > 4094
         || value.edge_count_threshold > 1000000
+        || value.max_matches == 0 || value.max_matches > 256
+        || value.nms_radius > 4096
+        || !std::isfinite(value.nms_angle_degrees) || value.nms_angle_degrees < 0.0
+        || value.nms_angle_degrees > 360.0
         || !std::isfinite(value.minimum_score) || value.minimum_score <= 0.0
         || value.minimum_score > 1.0
         || !std::isfinite(value.gradient_threshold) || value.gradient_threshold <= 0.0
@@ -1545,7 +1549,7 @@ std::vector<shape_rotation_corners> shape_matcher::rotated_template_corners() co
     return result;
 }
 
-shape_match_result shape_matcher::match(const image& source) const
+std::vector<shape_match_result> shape_matcher::match(const image& source) const
 {
     if (!has_template())
         throw std::logic_error("Set a template before matching");
@@ -1622,13 +1626,53 @@ shape_match_result shape_matcher::match(const image& source) const
     }
     if (candidates.empty())
         return {};
-    const auto& best = candidates.front();
-    const auto& bounds = (*rotated)[best.angle];
-    const auto translate = [&](const shape_match_point& point) -> shape_match_point {
-        return {best.x + point.x, best.y + point.y};
-    };
-    return {best.score >= settings.minimum_score, best.x, best.y, impl_->angles[best.angle], best.score,
-            translate(bounds.top_left), translate(bounds.top_right),
-            translate(bounds.bottom_left), translate(bounds.bottom_right)};
+
+    // centre radius: half the template diagonal, i.e. how far one copy of the
+    // object could be from another and still be the same object.
+    double radius = static_cast<double>(settings.nms_radius);
+    if (settings.nms_radius == 0)
+    {
+        const auto& finest = impl_->model.back();
+        radius = std::hypot(finest.half_width, finest.half_height);
+    }
+
+    // Candidates come back sorted by score, so the first kept result is the best
+    // one and everything afterwards is compared against what was kept.
+    std::vector<shape_match_result> results;
+    results.reserve((std::min)(settings.max_matches, candidates.size()));
+    for (const auto& candidate : candidates)
+    {
+        if (candidate.score < settings.minimum_score)
+            continue;
+        const double degrees = impl_->angles[candidate.angle];
+        bool duplicate = false;
+        for (const auto& kept : results)
+        {
+            if (std::hypot(kept.x - candidate.x, kept.y - candidate.y) > radius)
+                continue;
+            // Angles wrap: 175 and -175 are 10 degrees apart, not 350.
+            const double apart = std::abs(kept.angle_degrees - degrees);
+            const double wrapped = apart > 180.0 ? 360.0 - apart : apart;
+            // Close in angle is the same object seen twice. Far apart it is a
+            // shape turned differently in the same place, which stays.
+            if (wrapped <= settings.nms_angle_degrees)
+            {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate)
+            continue;
+        const auto& bounds = (*rotated)[candidate.angle];
+        const auto translate = [&](const shape_match_point& point) -> shape_match_point {
+            return {candidate.x + point.x, candidate.y + point.y};
+        };
+        results.push_back({true, candidate.x, candidate.y, degrees, candidate.score,
+                           translate(bounds.top_left), translate(bounds.top_right),
+                           translate(bounds.bottom_left), translate(bounds.bottom_right)});
+        if (results.size() >= settings.max_matches)
+            break;
+    }
+    return results;
 }
 }

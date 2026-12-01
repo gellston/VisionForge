@@ -91,6 +91,20 @@ void check_location(const shape_match_result& match, double x, double y, double 
     require(match.score >= 0.65 && match.score <= 1.0, "Invalid gradient score");
 }
 
+// match() now returns every object it found. These two let the existing
+// assertions keep talking about one: the vector overload checks the best one,
+// best_of() pulls it out for tests that compare poses field by field.
+void check_location(const std::vector<shape_match_result>& matches, double x, double y,
+                    double angle)
+{
+    require(!matches.empty(), "Expected a match");
+    check_location(matches.front(), x, y, angle);
+}
+
+shape_match_result best_of(const std::vector<shape_match_result>& matches)
+{
+    return matches.empty() ? shape_match_result{} : matches.front();
+}
 void test_matching()
 {
     auto model = pattern();
@@ -110,14 +124,14 @@ void test_matching()
     check_location(matcher.match(scene(model, 33.0, 31.0, 0.0)), 33.0, 31.0, 0.0);
     check_location(matcher.match(scene(model, 62.0, 52.0, 45.0, 3)), 62.0, 52.0, 45.0);
     check_location(matcher.match(scene(model, 42.0, 45.0, -45.0, 4)), 42.0, 45.0, -45.0);
-    require(!matcher.match(image(96, 88, 1)).found, "Blank source must not match");
-    require(!matcher.match(image(5, 5, 1)).found, "Oversized template must not match");
+    require(matcher.match(image(96, 88, 1)).empty(), "Blank source must not match");
+    require(matcher.match(image(5, 5, 1)).empty(), "Oversized template must not match");
 
     options.pyramid_levels = 1;
     shape_matcher exhaustive(options);
     exhaustive.set_template(model);
-    const auto full = exhaustive.match(rotated);
-    const auto refined = matcher.match(rotated);
+    const auto full = best_of(exhaustive.match(rotated));
+    const auto refined = best_of(matcher.match(rotated));
     check_location(full, 54.0, 49.0, 30.0);
     require(refined.x == full.x && refined.y == full.y && refined.angle_degrees == full.angle_degrees
             && std::abs(refined.score - full.score) < 1e-12,
@@ -132,7 +146,7 @@ void test_matching()
     options.rotation_max_degrees = 12.0;
     shape_matcher fixed_angle(options);
     fixed_angle.set_template(model);
-    const auto fixed = fixed_angle.match(scene(model, 50.0, 45.0, 12.0));
+    const auto fixed = best_of(fixed_angle.match(scene(model, 50.0, 45.0, 12.0)));
     check_location(fixed, 50.0, 45.0, 12.0);
     require(fixed.angle_degrees == 12.0, "Rotation must respect fixed range");
 
@@ -142,7 +156,7 @@ void test_matching()
     options.rotation_step_degrees = 10.0;
     shape_matcher endpoint(options);
     endpoint.set_template(model);
-    const auto end = endpoint.match(scene(model, 50.0, 45.0, 17.0));
+    const auto end = best_of(endpoint.match(scene(model, 50.0, 45.0, 17.0)));
     check_location(end, 50.0, 45.0, 17.0);
     require(end.angle_degrees == 17.0, "Maximum angle was not searched");
 
@@ -156,12 +170,12 @@ void test_matching()
     auto illuminated = scene(model, 33.0, 31.0, 0.0);
     for (std::size_t i = 0; i < illuminated.stride() * illuminated.height(); ++i)
         illuminated.data()[i] = static_cast<std::uint8_t>(illuminated.data()[i] / 2 + 20);
-    const auto bright = brightness.match(illuminated);
+    const auto bright = best_of(brightness.match(illuminated));
     check_location(bright, 33.0, 31.0, 0.0);
     require(std::abs(bright.score - 1.0) < 1e-12, "Scoring must use gradient direction, not intensity");
     for (std::size_t i = 0; i < illuminated.stride() * illuminated.height(); ++i)
         illuminated.data()[i] = static_cast<std::uint8_t>(255 - illuminated.data()[i]);
-    require(!brightness.match(illuminated).found, "Reversed edge polarity must not receive a perfect score");
+    require(brightness.match(illuminated).empty(), "Reversed edge polarity must not receive a perfect score");
     options.minimum_score = 0.65;
 
     auto even_model = pattern(26, 24);
@@ -217,7 +231,7 @@ void test_result_corners()
                 matcher.set_template(model);
                 const double cx = even ? 50.5 : 50.0;
                 const double cy = even ? 45.5 : 45.0;
-                const auto result = matcher.match(scene(model, cx, cy, angle));
+                const auto result = best_of(matcher.match(scene(model, cx, cy, angle)));
                 check_location(result, cx, cy, angle);
                 const double c = std::cos(result.angle_degrees * pi / 180.0);
                 const double s = std::sin(result.angle_degrees * pi / 180.0);
@@ -232,12 +246,8 @@ void test_result_corners()
                 check_corner(result.bottom_left, 0.0, model.height() - 1.0);
                 check_corner(result.bottom_right, model.width() - 1.0, model.height() - 1.0);
 
-                const auto missing = matcher.match(image(96, 88, 1));
-                require(!missing.found && missing.top_left.x == 0.0 && missing.top_left.y == 0.0
-                     && missing.top_right.x == 0.0 && missing.top_right.y == 0.0
-                     && missing.bottom_left.x == 0.0 && missing.bottom_left.y == 0.0
-                     && missing.bottom_right.x == 0.0 && missing.bottom_right.y == 0.0,
-                        "Empty match must return default corners");
+                require(matcher.match(image(96, 88, 1)).empty(),
+                        "Blank source must return no matches");
             }
         }
     }
@@ -311,7 +321,7 @@ void test_full_rotation_range()
     for (const double angle : {-180.0, -175.0, -135.0, -90.0, -45.0,
                                0.0, 30.0, 45.0, 90.0, 135.0, 175.0})
     {
-        const auto result = matcher.match(scene(model, cx, cy, angle));
+        const auto result = best_of(matcher.match(scene(model, cx, cy, angle)));
         check_location(result, cx, cy, angle);
         require(result.score >= 0.7, "Full-range match must clear the default minimum_score");
     }
@@ -363,7 +373,7 @@ void test_rotation_corners()
     }
 
     // Reported corners must agree with the winning match's translated corners.
-    const auto result = matcher.match(scene(model, 54.0, 49.0, 15.0));
+    const auto result = best_of(matcher.match(scene(model, 54.0, 49.0, 15.0)));
     check_location(result, 54.0, 49.0, 15.0);
     std::size_t best = 0;
     for (std::size_t i = 0; i < corners.size(); ++i)
@@ -406,7 +416,7 @@ void test_refine_options()
     pinned.refine_angle_steps = 0;
     shape_matcher pinned_matcher(pinned);
     pinned_matcher.set_template(model);
-    const auto pinned_result = pinned_matcher.match(rotated);
+    const auto pinned_result = best_of(pinned_matcher.match(rotated));
     require(std::isfinite(pinned_result.score) && pinned_result.score >= 0.0
          && pinned_result.score <= 1.0,
             "Zero-radius refine must produce a finite score in range");
@@ -449,7 +459,7 @@ void test_edge_count_threshold()
     impossible.edge_count_threshold = 1000;
     shape_matcher none(impossible);
     none.set_template(model);
-    require(!none.match(source).found,
+    require(none.match(source).empty(),
             "An unreachable edge count threshold must reject every candidate");
 
     // Out-of-range thresholds are refused up front.
@@ -499,7 +509,7 @@ void test_direct_refine()
         shape_matcher progressive(options);
         progressive.set_template(model);
         const auto t0 = std::chrono::steady_clock::now();
-        const auto r1 = progressive.match(placed);
+        const auto r1 = best_of(progressive.match(placed));
         const auto elapsed0 = ms(std::chrono::steady_clock::now() - t0);
         if (run > 0) { progressive_total += elapsed0; progressive_angle = r1.angle_degrees; }
         check_location(r1, 48.0, 44.0, 0.0);
@@ -507,7 +517,7 @@ void test_direct_refine()
         shape_matcher direct_matcher(direct_options);
         direct_matcher.set_template(model);
         const auto t1 = std::chrono::steady_clock::now();
-        const auto r2 = direct_matcher.match(placed);
+        const auto r2 = best_of(direct_matcher.match(placed));
         const auto elapsed1 = ms(std::chrono::steady_clock::now() - t1);
         if (run > 0) { direct_total += elapsed1; direct_angle = r2.angle_degrees; }
         check_location(r2, 48.0, 44.0, 0.0);
@@ -543,7 +553,7 @@ void test_serialisation()
 
     shape_matcher original(saved_options);
     original.set_template(model);
-    const auto expected = original.match(placed);
+    const auto expected = best_of(original.match(placed));
     const auto expected_corners = original.rotated_template_corners();
     original.save(path);
 
@@ -561,7 +571,7 @@ void test_serialisation()
             "rotation_min not restored");
     require(got.minimum_score == saved_options.minimum_score, "minimum_score not restored");
 
-    const auto actual = restored.match(placed);
+    const auto actual = best_of(restored.match(placed));
     require(actual.found == expected.found, "found flag differs after load");
     require(actual.score == expected.score, "score differs after load");
     require(actual.x == expected.x && actual.y == expected.y,
@@ -593,7 +603,7 @@ void test_serialisation()
         try { restored.load(what); } catch (const std::runtime_error&) { threw = true; }
         require(threw, "load() accepted a non-matcher file");
         require(restored.has_template(), "Rejected load cleared the template");
-        const auto after = restored.match(placed);
+        const auto after = best_of(restored.match(placed));
         require(after.score == expected.score && after.x == expected.x,
                 "Rejected load disturbed the matcher state");
         std::remove(what.c_str());
@@ -628,6 +638,86 @@ void test_serialisation()
     std::remove(path.c_str());
 }
 
+// Four objects in one frame: match() has to return them all rather than only
+// the best one, and non-maximum suppression has to fold each object's
+// duplicate detections down to a single hit. The angle half of the rule is
+// what keeps a differently turned shape in the same place separate -- take it
+// away and everything collapses into the single best hit.
+void test_multi_object()
+{
+    const auto model = pattern();
+    struct placement { double cx; double cy; double angle; };
+    const placement objects[] = {{24.0, 24.0, 0.0}, {72.0, 24.0, 45.0},
+                                 {24.0, 64.0, -30.0}, {72.0, 64.0, 90.0}};
+
+    image board(96, 88, 1);
+    for (const auto& object : objects)
+    {
+        const auto piece = scene(model, object.cx, object.cy, object.angle);
+        for (std::size_t i = 0; i < board.stride() * board.height(); ++i)
+            board.data()[i] = (std::max)(board.data()[i], piece.data()[i]);
+    }
+
+    shape_match_options options;  // max_matches 8, radius = half diagonal, 30 degrees
+    const double radius = std::hypot(model.width() / 2.0, model.height() / 2.0);
+    shape_matcher matcher(options);
+    matcher.set_template(model);
+    const auto found = matcher.match(board);
+    std::cout << "multi object: returned " << found.size() << " of 4" << '\n';
+    require(found.size() == 4, "All four objects must be returned");
+
+    // each object in the scene has a matching result
+    for (const auto& object : objects)
+    {
+        bool hit = false;
+        for (const auto& match : found)
+        {
+            const double apart = std::abs(match.angle_degrees - object.angle);
+            const double wrapped = apart > 180.0 ? 360.0 - apart : apart;
+            if (std::hypot(match.x - object.cx, match.y - object.cy) <= 2.0
+                && wrapped <= 5.0)
+                hit = true;
+        }
+        require(hit, "An object in the scene was not returned");
+    }
+
+    // best score first, and no result is another result seen twice
+    for (std::size_t i = 0; i < found.size(); ++i)
+    {
+        if (i > 0)
+            require(found[i - 1].score >= found[i].score, "Results must be best first");
+        for (std::size_t j = i + 1; j < found.size(); ++j)
+        {
+            const double apart = std::abs(found[i].angle_degrees - found[j].angle_degrees);
+            const double wrapped = apart > 180.0 ? 360.0 - apart : apart;
+            require(std::hypot(found[i].x - found[j].x, found[i].y - found[j].y) > radius
+                    || wrapped > options.nms_angle_degrees,
+                    "Two returned results are the same object twice");
+        }
+    }
+
+    // Suppress on position alone, whatever the angle: a frame-wide radius plus
+    // a full circle threshold leaves only the single best hit.
+    shape_match_options collapsed_options = options;
+    collapsed_options.nms_radius = 4096;
+    collapsed_options.nms_angle_degrees = 360.0;
+    shape_matcher collapsed_matcher(collapsed_options);
+    collapsed_matcher.set_template(model);
+    const auto collapsed = collapsed_matcher.match(board);
+    std::cout << "multi object: angle-blind suppression -> " << collapsed.size() << '\n';
+    require(collapsed.size() == 1, "Position-only suppression must leave one hit");
+
+    // Now let the angle decide: only an exact angle match may suppress, so the
+    // four differently turned objects survive a radius that covers the frame.
+    shape_match_options angle_options = options;
+    angle_options.nms_radius = 4096;
+    angle_options.nms_angle_degrees = 0.0;
+    shape_matcher angle_matcher(angle_options);
+    angle_matcher.set_template(model);
+    const auto kept = angle_matcher.match(board);
+    std::cout << "multi object: angle-only suppression -> " << kept.size() << '\n';
+    require(kept.size() >= 4, "A zero angle threshold must not merge different turns");
+}
 void test_border_object()
 {
     const auto model = pattern();
@@ -673,6 +763,7 @@ int main()
           test_full_rotation_range(); test_refine_options(); test_edge_count_threshold();
           test_border_object();
           test_direct_refine();
+          test_multi_object();
           test_serialisation();
           test_validation();
     }

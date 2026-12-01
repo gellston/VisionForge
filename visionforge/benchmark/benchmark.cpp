@@ -157,14 +157,14 @@ int run_benchmark(int argc, char** argv)
     }
     std::printf("set_template : %10.3f ms (avg over %zu runs)\n", set_template_total / runs, runs);
 
-    shape_match_result result;
+    std::vector<shape_match_result> matches;
     double match_total = 0.0;
     double min_match = 1e18;
     double max_match = 0.0;
     for (std::size_t i = 0; i < runs; ++i)
     {
         const auto start = clock_type::now();
-        result = matcher.match(source);
+        matches = matcher.match(source);
         const auto elapsed = milliseconds_since(start);
         match_total += elapsed;
         if (elapsed < min_match) min_match = elapsed;
@@ -172,12 +172,22 @@ int run_benchmark(int argc, char** argv)
     }
     std::printf("match        : %10.3f ms avg, min %.3f, max %.3f (%zu runs)\n",
                 match_total / runs, min_match, max_match, runs);
+    // Every distinct object, best first. The synthetic source holds one, so the
+    // headline line is the same one this printed when match() returned a struct.
+    std::printf("objects      : %zu found (max %zu)\n", matches.size(),
+                options.max_matches);
+    if (matches.empty())
+    {
+        std::printf("result       : found=0 center=(0.0, 0.0) angle=0.0 score=0.0000\n");
+        return 1;
+    }
+    const auto& result = matches.front();
     std::printf("result       : found=%d center=(%.1f, %.1f) angle=%.1f score=%.4f\n",
                 result.found ? 1 : 0, result.x, result.y, result.angle_degrees, result.score);
     std::printf("corners      : tl=(%.1f,%.1f) tr=(%.1f,%.1f) bl=(%.1f,%.1f) br=(%.1f,%.1f)\n",
                 result.top_left.x, result.top_left.y, result.top_right.x, result.top_right.y,
                 result.bottom_left.x, result.bottom_left.y, result.bottom_right.x, result.bottom_right.y);
-    return result.found ? 0 : 1;
+    return 0;
 }
 
 // Report option errors (bad pyramid level for the template size, out-of-range

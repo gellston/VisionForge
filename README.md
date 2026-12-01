@@ -110,7 +110,8 @@ int main()
 ```cpp
 #include "shape_matching.hpp"
 
-visionforge::v1::shape_match_result find_shape(
+// 찾은 객체 전부를 점수 내림차순으로 돌려줍니다. 빈 벡터면 아무것도 없습니다.
+std::vector<visionforge::v1::shape_match_result> find_shape(
     const visionforge::v1::image& template_image,
     const visionforge::v1::image& source)
 {
@@ -146,6 +147,9 @@ visionforge::v1::shape_match_result find_shape(
 | `refine_angle_steps`    | `1`      | 각 후보를 재탐색할 각도 스텝 수. 0~4094. 0이면 각도 보정 생략 |
 | `edge_count_threshold`  | `0`      | 첫 스캔의 엣지 필터 막대. 0~1000000                          |
 | `direct_refine`         | `false`  | 코스 스캔 결과를 최종 레벨로 한 번에 홉. 빠르지만 부정확              |
+| `max_matches`           | `8`      | `match()`가 리턴할 최대 객체 수. 점수 내림차순, 1이면 단일 결과          |
+| `nms_radius`            | `0`      | NMS 중심 반경(px). 0이면 템플릿 대각선의 절반 자동 계산                |
+| `nms_angle_degrees`     | `30.0`   | 이 각도 차 이내면 같은 객체로 보고 억제. 0 초과, 360 이하             |
 
 각도는 도 단위이며 화면 좌표에서 시계 방향이 양수입니다.
 범위는 -360~360도 안에 있어야 하고, 시작값은 종료값 이하여야 하며, 전체 범위는 360도를 넘을 수 없습니다.
@@ -195,6 +199,29 @@ Gaussian 필터는 피라미드를 축소할 때 앨리어싱을 줄이는 용�
 | `score`              | 0~1의 gradient 방향 일치 점수                |
 | `top_left`, `top_right` | 회전된 템플릿의 좌상단·우상단 좌표 (`shape_match_point`) |
 | `bottom_left`, `bottom_right` | 회전된 템플릿의 좌하단·우하단 좌표 (`shape_match_point`) |
+
+`match()`는 **찾은 객체 전부**를 `std::vector<shape_match_result>`로 반환합니다. 점수가 높은 순이며,
+비어 있으면 아무것도 찾지 못한 것입니다. 각 원소는 이미 `minimum_score`를 통과했으므로 `found`는 항상 `true`입니다.
+
+한 오브젝트가 여러 위치·각도로 중복 검출되는 것을 막기 위해 **비최대 억제(NMS)**를 적용합니다.
+후보가 이미 리턴된 결과의 **중심에서 `nms_radius` 이내이고 각도 차이가 `nms_angle_degrees` 이내**면
+같은 객체로 보고 버립니다.
+
+- `nms_radius = 0`이면 템플릿 대각선의 절반(중심에서 모서리까지 거리)이 됩니다 — 템플릿 크기에 자동으로 따릅니다.
+- **각도가 크게 다르면 다른 객체로 봅니다.** 같은 자리에 있지만 `nms_angle_degrees`를 넘게 돌아간 모양은
+  별개의 객체로 남습니다. 두 조건(거리 **그리고** 각도)을 모두 만족할 때만 억제합니다.
+- 각도는 ±180°에서 접힙니다 — 175°와 −175°는 10° 차이입니다.
+
+```cpp
+auto matches = matcher.match(source);
+for (const auto& m : matches)
+    std::cout << m.x << ',' << m.y << " @" << m.angle_degrees << " score=" << m.score << '\n';
+
+shape_match_options options;
+options.max_matches = 1;      // 예전처럼 최고 1개만
+options.nms_radius = 40;       // 손으로 지정한 중심 반경
+options.nms_angle_degrees = 10.0;   // 10° 이내만 같은 객체로 취급
+```
 
 네 꼭짓점의 `x`, `y`는 원본 영상의 실수 픽셀 좌표이며 `found=true`일 때 사용합니다.
 템플릿의 `(0, 0)`부터 `(width - 1, height - 1)`까지의 픽셀 중심 사각형을 탐지 각도로 회전한 결과입니다.
@@ -264,7 +291,7 @@ matcher.save("template.vfm");          // 옵션 + 템플릿 특징 + 회전 캐
 
 shape_matcher restored;                // 기본 옵션
 restored.load("template.vfm");         // 파일의 옵션으로 교체됨
-auto result = restored.match(source);  // set_template() 없이 바로 동작
+auto matches = restored.match(source);  // set_template() 없이 바로 동작 (벡터)
 ```
 
 - **원본 템플릿 이미지는 포함되지 않습니다.** `set_template()`이 원본 픽셀을 보관하지 않으므로,
