@@ -18,24 +18,68 @@ namespace VisionForgeRender
         {
             if (args.Length < 3)
             {
-                Console.WriteLine("usage: result_render <image> <output.png> <tx,ty,tw,th> [minimumScore]");
-                Console.WriteLine("  예: result_render in.png out.png 710,363,120,120 0.55");
+                Console.WriteLine("usage: result_render <image> <output.png> <templateFile|tx,ty,tw,th> [minimumScore] [gradientThreshold]");
+                Console.WriteLine("  예: result_render in.png out.png templates/pushpin_template.png 0.55 8");
+                Console.WriteLine("      result_render in.png out.png 712,525,120,120 0.55");
+                Console.WriteLine("  gradientThreshold: 픽셀 엣지 강도 임계 (기본 8.0, 높이면 강한 윤곽만 남는다)");
                 return 2;
             }
 
             var inputPath = args[0];
             var outputPath = args[1];
-            var parts = args[2].Split(',');
-            if (parts.Length != 4)
-            {
-                Console.WriteLine("템플릿 영역은 tx,ty,tw,th 형식이어야 합니다");
-                return 2;
-            }
-            var tx = uint.Parse(parts[0]);
-            var ty = uint.Parse(parts[1]);
-            var tw = uint.Parse(parts[2]);
-            var th = uint.Parse(parts[3]);
             var minimumScore = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 0.55;
+            var gradientThreshold = args.Length > 4 ? double.Parse(args[4], CultureInfo.InvariantCulture) : 8.0;
+            // 4 레벨이면 템플릿 120 → 15x15 (최소 5x5 제약 안착).
+            var pyramidLevels = args.Length > 5 ? int.Parse(args[5], CultureInfo.InvariantCulture) : 3;
+            // 슬라이딩 스텝: 코스 스캔을 N 픽셀마다 건너뛴다. 위치는 step^2 로 줄고,
+            // 빠진 자리는 refine_position_radius 가 메운다 (step/2 <= radius 검증).
+            var searchStep = args.Length > 6 ? int.Parse(args[6], CultureInfo.InvariantCulture) : 1;
+            // direct_refine: 가장 굵은 레벨의 후보를 한 번에 최고해상도로 보낸다
+            // (미들 refine 단계 생략). 빠르지만 위치 오차가 안 좁혀진다.
+            var directRefine = args.Length > 7 && args[7] == "1";
+            // refine 반경: 레벨이 깊을수록 코스 위치 오차가 커진다
+            // (최대 2^(pyramid_levels-1) 최고해상도 픽셀). 기본 3.
+            var refineRadius = args.Length > 8 ? int.Parse(args[8], CultureInfo.InvariantCulture) : 3;
+
+            // 3 번째 인자: 쉼표가 있으면 원본 안의 영역, 없으면 별도 템플릿 파일.
+            // 하나의 템플릿을 여러 이미지에 공통 적용하려면 파일 경로를 쓴다.
+            uint tx = 0, ty = 0, tw = 0, th = 0;
+            VisionForge.Image templateImage = null;
+            var regionOrFile = args[2];
+            if (regionOrFile.Contains(","))
+            {
+                var parts = regionOrFile.Split(',');
+                if (parts.Length != 4)
+                {
+                    Console.WriteLine("템플릿 영역은 tx,ty,tw,th 형식이어야 합니다");
+                    return 2;
+                }
+                tx = uint.Parse(parts[0]);
+                ty = uint.Parse(parts[1]);
+                tw = uint.Parse(parts[2]);
+                th = uint.Parse(parts[3]);
+            }
+            else
+            {
+                if (!File.Exists(regionOrFile))
+                {
+                    Console.WriteLine($"템플릿 파일을 찾을 수 없습니다: {regionOrFile}");
+                    return 2;
+                }
+                var tplBitmap = new BitmapImage();
+                tplBitmap.BeginInit();
+                tplBitmap.UriSource = new Uri(Path.GetFullPath(regionOrFile), UriKind.Absolute);
+                tplBitmap.CacheOption = BitmapCacheOption.OnLoad;
+                tplBitmap.EndInit();
+                tplBitmap.Freeze();
+                var tplConverted = new FormatConvertedBitmap(tplBitmap, PixelFormats.Bgra32, null, 0);
+                var tplPixels = new byte[tplConverted.PixelWidth * tplConverted.PixelHeight * 4];
+                tplConverted.CopyPixels(tplPixels, tplConverted.PixelWidth * 4, 0);
+                templateImage = VisionForge.Image.FromBytes((uint)tplConverted.PixelWidth,
+                                                            (uint)tplConverted.PixelHeight, 4, tplPixels);
+                Console.WriteLine($"template file: {Path.GetFileName(regionOrFile)} " +
+                                  $"{tplConverted.PixelWidth}x{tplConverted.PixelHeight}");
+            }
 
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
@@ -51,31 +95,62 @@ namespace VisionForgeRender
 
             using var source = VisionForge.Image.FromBytes((uint)converted.PixelWidth,
                                                            (uint)converted.PixelHeight, 4, pixels);
-            using var template = source.Crop(tx, ty, tw, th);
+            if (templateImage == null)
+                templateImage = source.Crop(tx, ty, tw, th);
+            using var template = templateImage;
 
             var options = new ShapeMatchOptions
             {
-                PyramidLevels = 3,
+                PyramidLevels = (uint)pyramidLevels,
+                SearchStep = (uint)searchStep,
+                DirectRefine = directRefine,
                 RotationMinDegrees = -180.0,
                 RotationMaxDegrees = 180.0,
                 RotationStepDegrees = 5.0,
                 MinimumScore = minimumScore,
+                GradientThreshold = gradientThreshold,
                 CandidateCount = 64,
                 MaxMatches = 64,
                 NmsAngleDegrees = 30.0,
-                RefinePositionRadius = 3,
+                RefinePositionRadius = (uint)refineRadius,
             };
 
             using var matcher = new ShapeMatcher(options);
+            var templateClock = System.Diagnostics.Stopwatch.StartNew();
             matcher.SetTemplate(template);
-            var matches = matcher.Match(source);
+            templateClock.Stop();
+
+            var matches = Array.Empty<ShapeMatchResult>();
+            double matchMs = 0.0;
+            // 최초 1회는 페이지/캐시 워밍업이므로 빼고 평균을 낸다.
+            const int runs = 3;
+            for (int i = 0; i < runs; ++i)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                matches = matcher.Match(source);
+                clock.Stop();
+                if (i > 0)
+                    matchMs += clock.Elapsed.TotalMilliseconds;
+            }
+            matchMs /= (runs - 1);
 
             Console.WriteLine($"source: {source.Width}x{source.Height}");
-            Console.WriteLine($"template: ({tx},{ty}) {tw}x{th}, minimum_score={minimumScore}");
+            Console.WriteLine(templateImage != null && regionOrFile.Contains(",")
+                ? $"template: ({tx},{ty}) {tw}x{th}, minimum_score={minimumScore}"
+                : $"template: file, minimum_score={minimumScore}");
             Console.WriteLine($"detected: {matches.Length}");
+            Console.WriteLine($"gradient_threshold={gradientThreshold} pyramid_levels={pyramidLevels} "
+                            + $"search_step={searchStep} direct_refine={directRefine}");
+            Console.WriteLine($"set_template: {templateClock.Elapsed.TotalMilliseconds:0.00} ms, "
+                            + $"match avg: {matchMs:0.00} ms ({runs - 1}회 평균, 1회 워밍업 제외)");
 
             currentInput = inputPath;
             minimumScoreText = minimumScore.ToString("0.00", CultureInfo.InvariantCulture);
+            matchText = matchMs.ToString("0.00", CultureInfo.InvariantCulture);
+            templateText = templateClock.Elapsed.TotalMilliseconds.ToString("0.00", CultureInfo.InvariantCulture);
+            gradientText = gradientThreshold.ToString("0.#", CultureInfo.InvariantCulture);
+            levelText = pyramidLevels.ToString(CultureInfo.InvariantCulture);
+            stepText = searchStep.ToString(CultureInfo.InvariantCulture);
             var visual = Render(bitmap, tx, ty, tw, th, matches);
             SavePng(visual, outputPath);
 
@@ -156,8 +231,9 @@ namespace VisionForgeRender
 
                 // 상단 요약
                 var summary = Text(
-                    $"검출 {matches.Length}개  |  최소 점수 {minimumScoreText}  |  " +
-                    $"회전 -180~180° (5° 간격)  |  NMS 반경 자동 / 각도 30°",
+                    $"검출 {matches.Length}개  |  검출 시간 {matchText} ms  |  " +
+                    $"템플릿 등록 {templateText} ms  |  최소 점수 {minimumScoreText}  |  " +
+                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  회전 -180~180° (5° 간격)",
                     15, Brushes.White);
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), null,
                                  new Rect(0, 0, w, margin));
@@ -183,6 +259,11 @@ namespace VisionForgeRender
         }
 
         private static string minimumScoreText = "0.55";
+        private static string matchText = "0.00";
+        private static string templateText = "0.00";
+        private static string gradientText = "8.0";
+        private static string levelText = "3";
+        private static string stepText = "1";
         private static string currentInput = "";
 
         private static FormattedText Text(string value, double size, Brush brush)

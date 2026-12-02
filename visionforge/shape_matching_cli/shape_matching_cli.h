@@ -110,6 +110,7 @@ namespace VisionForge
             MaxMatches = 8;
             NmsRadius = 0;
             NmsAngleDegrees = 30.0;
+            SearchStep = 1;
         }
         property unsigned PyramidLevels;
         property double RotationMinDegrees;
@@ -126,6 +127,7 @@ namespace VisionForge
         property unsigned MaxMatches;
         property unsigned NmsRadius;
         property double NmsAngleDegrees;
+        property unsigned SearchStep;
     };
 
     public ref class ShapeMatcher sealed : public System::IDisposable
@@ -169,6 +171,7 @@ namespace VisionForge
             target.max_matches = source->MaxMatches;
             target.nms_radius = source->NmsRadius;
             target.nms_angle_degrees = source->NmsAngleDegrees;
+            target.search_step = source->SearchStep;
             return target;
         }
 
@@ -190,6 +193,7 @@ namespace VisionForge
             result->MaxMatches = static_cast<unsigned>(source.max_matches);
             result->NmsRadius = static_cast<unsigned>(source.nms_radius);
             result->NmsAngleDegrees = source.nms_angle_degrees;
+            result->SearchStep = static_cast<unsigned>(source.search_step);
             return result;
         }
 

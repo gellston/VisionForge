@@ -54,6 +54,13 @@ struct shape_match_options
     // object, so only the angle decides that.
     std::size_t nms_radius = 0;
     double nms_angle_degrees = 30.0;
+    // Slide the coarsest scan across the map every N pixels instead of every
+    // pixel. Positions drop by about step^2, which is the single biggest lever
+    // on full_search cost. A match sitting between two grid points is only
+    // recoverable if refine_position_radius reaches it, so the gap
+    // floor(step / 2) must stay within that radius -- validate_options
+    // rejects larger steps. 1 is the exhaustive scan this had before.
+    std::size_t search_step = 1;
 };
 
 struct shape_match_point

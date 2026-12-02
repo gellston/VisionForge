@@ -236,6 +236,8 @@ void validate_options(const shape_match_options& value)
         || value.edge_count_threshold > 1000000
         || value.max_matches == 0 || value.max_matches > 256
         || value.nms_radius > 4096
+        || value.search_step == 0 || value.search_step > 64
+        || value.search_step / 2 > value.refine_position_radius
         || !std::isfinite(value.nms_angle_degrees) || value.nms_angle_degrees < 0.0
         || value.nms_angle_degrees > 360.0
         || !std::isfinite(value.minimum_score) || value.minimum_score <= 0.0
@@ -1018,6 +1020,10 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
     const int last_col = map.width - 1;
     const int last_row = map.height - 1;
     const auto required = (std::max)(options.edge_count_threshold, std::size_t{1});
+    // Positions advance by search_step instead of one pixel. Bounds stay put
+    // so the last in-range position is still visited when the range width is
+    // a multiple of the step.
+    const int step = static_cast<int>(options.search_step);
     for (std::size_t angle = 0; angle < rotated.size(); ++angle)
     {
         const auto& rotation = rotated[angle];
@@ -1054,7 +1060,7 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
                 ++g_prof.integer_box_angles;
         }
 
-        for (int y = min_y; y <= max_y; ++y)
+        for (int y = min_y; y <= max_y; y += step)
         {
             // Row-invariant half of the prefilter. Written with exactly the same
             // expressions as before, so the arithmetic -- rounding included -- is
@@ -1068,7 +1074,7 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
                 continue;  // unreachable: the loop bounds keep the template inside
             const auto row_lo = static_cast<std::size_t>(row0) * stride;
             const auto row_hi = static_cast<std::size_t>(row1 + 1) * stride;
-            for (int x = min_x; x <= max_x; ++x)
+            for (int x = min_x; x <= max_x; x += step)
             {
                 if (prof)
                     ++g_prof.full_search_positions;
@@ -1325,6 +1331,7 @@ void write_options(std::vector<std::uint8_t>& out, const shape_match_options& va
     put_u64(out, static_cast<std::uint64_t>(value.refine_angle_steps));
     put_u64(out, static_cast<std::uint64_t>(value.edge_count_threshold));
     put_u8(out, value.direct_refine ? 1u : 0u);
+    put_u64(out, static_cast<std::uint64_t>(value.search_step));
 }
 
 shape_match_options read_options(bin_reader& reader)
@@ -1343,6 +1350,11 @@ shape_match_options read_options(bin_reader& reader)
     value.refine_angle_steps = static_cast<std::size_t>(reader.u64());
     value.edge_count_threshold = static_cast<std::size_t>(reader.u64());
     value.direct_refine = reader.u8() != 0;
+    // Written last, so files from before this field existed end here. The
+    // reader would throw on truncation, hence the explicit tail check.
+    value.search_step = reader.size - reader.pos >= 8
+                      ? static_cast<std::size_t>(reader.u64())
+                      : 1;
     return value;
 }
 
