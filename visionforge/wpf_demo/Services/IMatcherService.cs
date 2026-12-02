@@ -1,0 +1,45 @@
+using System;
+using System.Windows.Media.Imaging;
+using VisionForge;
+
+namespace VisionForgeDemo.Services
+{
+    // 검출 뷰와 설정 뷰가 같은 매처/이미지를 본다. 앱 전체에 하나만 존재하며,
+    // 네이티브 핸들(VisionForge.Image, ShapeMatcher)을 여기서만 소유한다.
+    // ViewModel 은 이 인터페이스만 알면 된다.
+    public interface IMatcherService
+    {
+        // 표시용 비트맵. 네이티브 이미지와 항상 같은 시점의 내용이다.
+        BitmapSource SourceBitmap { get; }
+        // 픽셀 크기. 오버레이 좌표는 이 크기를 그대로 쓴다.
+        int SourceWidth { get; }
+        int SourceHeight { get; }
+        bool HasSource { get; }
+        bool HasTemplate { get; }
+
+        // 파일에서 이미지를 열어 표시용 비트맵으로 보관한다. 실패 시 false.
+        bool LoadImage(string path);
+
+        // 이미지 위에서 지정한 영역을 템플릿으로 쓰기 위해 크롭해 둔다.
+        // ApplyTemplate 까지 미리보기 상태로 유지된다.
+        void SetTemplateRegion(int x, int y, int width, int height);
+        bool HasPendingTemplate { get; }
+
+        // 템플릿을 등록한다(특징 추출 + 회전 캐시). 실패 시 메시지를 돌려준다.
+        string ApplyTemplate();
+
+        // 옵션은 생성 후 변경할 수 없으므로 새 매처로 교체한다.
+        // 템플릿이 있었다면 템플릿 파일에서 다시 넣는다.
+        string ApplyOptions(ShapeMatchOptions next);
+        ShapeMatchOptions CurrentOptions { get; }
+
+        string SaveTemplate(string path);
+        string LoadTemplate(string path);
+
+        // 검출. 실패 시 메시지를 돌려준다. 결과는 없으면 빈 배열이다.
+        ShapeMatchResult[] Match(out string error);
+
+        // 상태가 바뀌면 뷰 모델이 갱신을 받아간다.
+        event Action StateChanged;
+    }
+}

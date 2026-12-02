@@ -1,0 +1,35 @@
+<Window x:Class="VisionForgeDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:prism="http://prismlibrary.com/"
+        xmlns:vm="clr-namespace:VisionForgeDemo.ViewModels"
+        prism:ViewModelLocator.AutoWireViewModel="True"
+        Title="{Binding Title}" Width="1180" Height="800"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#FFF4F4F4" BorderBrush="#FFDDDDDD"
+                BorderThickness="0,0,0,1" Padding="10,6">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14"
+                           VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="#FF555555"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="#FFF4F4F4" BorderBrush="#FFDDDDDD"
+                BorderThickness="0,1,0,0" Padding="8,4">
+            <TextBlock Text="{Binding SummaryText}"/>
+        </Border>
+
+        <!-- 두 뷰는 각각 자기 Region 에 들어간다. MainViewModel 이 채운다. -->
+        <TabControl>
+            <TabItem Header="검출">
+                <ContentControl prism:RegionManager.RegionName="DetectionRegion"/>
+            </TabItem>
+            <TabItem Header="설정">
+                <ContentControl prism:RegionManager.RegionName="ConfigRegion"/>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

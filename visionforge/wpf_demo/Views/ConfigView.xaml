@@ -1,0 +1,95 @@
+<UserControl x:Class="VisionForgeDemo.Views.ConfigView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+        <StackPanel>
+
+            <!-- 템플릿 파일 저장/로드 -->
+            <GroupBox Header="템플릿" Padding="8" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Button Content="템플릿 파일 로드" Command="{Binding LoadTemplateCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="템플릿 파일 저장" Command="{Binding SaveTemplateCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding TemplateInfo}" VerticalAlignment="Center"
+                                   Margin="10,0,0,0" Foreground="#FF555555"/>
+                    </DockPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="#FF777777" FontSize="11"
+                               Text="저장은 set_template() 이 계산한 결과(옵션 + 템플릿 특징 + 회전 캐시)를 파일로 씁니다. 로드한 매처는 set_template() 없이 바로 검출할 수 있고, 파일의 옵션도 함께 적용됩니다."/>
+                </StackPanel>
+            </GroupBox>
+
+            <!-- 매칭 옵션 15개 -->
+            <GroupBox Header="매칭 옵션" Padding="8" Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="86"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="86"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="피라미드 레벨" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="0" Grid.Column="1" Text="{Binding PyramidLevels, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="시작 각도" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="0" Grid.Column="3" Text="{Binding RotationMinDegrees, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="0" Grid.Column="4" Text="종료 각도" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="0" Grid.Column="5" Text="{Binding RotationMaxDegrees, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="각도 스텝" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="1" Grid.Column="1" Text="{Binding RotationStepDegrees, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="최소 점수" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="1" Grid.Column="3" Text="{Binding MinimumScore, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Text="그라디언트 임계" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="1" Grid.Column="5" Text="{Binding GradientThreshold, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="최대 특징" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="2" Grid.Column="1" Text="{Binding MaximumFeatures, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="후보 수" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="2" Grid.Column="3" Text="{Binding CandidateCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="2" Grid.Column="4" Text="엣지 필터" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="2" Grid.Column="5" Text="{Binding EdgeCountThreshold, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="보정 반경" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="3" Grid.Column="1" Text="{Binding RefinePositionRadius, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="3" Grid.Column="2" Text="보정 각도 스텝" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="3" Grid.Column="3" Text="{Binding RefineAngleSteps, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <CheckBox  Grid.Row="3" Grid.Column="4" Grid.ColumnSpan="2"
+                               Content="direct_refine (빠름 / 부정확)"
+                               IsChecked="{Binding DirectRefine}" VerticalAlignment="Center"/>
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="최대 검출 수" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="4" Grid.Column="1" Text="{Binding MaxMatches, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="4" Grid.Column="2" Text="NMS 반경" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="4" Grid.Column="3" Text="{Binding NmsRadius, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+                    <TextBlock Grid.Row="4" Grid.Column="4" Text="NMS 각도" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="4" Grid.Column="5" Text="{Binding NmsAngleDegrees, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <Button Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="6"
+                            Content="옵션 적용 (다음 검출부터 사용)"
+                            Command="{Binding ApplyOptionsCommand}"
+                            Padding="12,5" Margin="0,8,0,6" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="6"
+                               Text="{Binding StatusText}" TextWrapping="Wrap"
+                               Foreground="#FF555555"/>
+                </Grid>
+            </GroupBox>
+
+            <GroupBox Header="사용법" Padding="8">
+                <TextBlock TextWrapping="Wrap" LineHeight="18" FontSize="12">
+1. 검출 탭에서 [이미지 열기] 로 검출할 영상을 엽니다.&#x0a;
+2. [템플릿 영역 지정] 후 이미지 위에서 드래그하면 템플릿 영역이 정해집니다.&#x0a;
+3. [템플릿 적용] 으로 등록하면 특징과 회전 캐시가 미리 계산됩니다.&#x0a;
+4. [검출 실행] 을 누르면 결과가 사각형으로 표시됩니다.&#x0a;
+5. 이 탭에서 옵션을 바꾸거나 템플릿을 파일로 저장/로드할 수 있습니다.
+                </TextBlock>
+            </GroupBox>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
