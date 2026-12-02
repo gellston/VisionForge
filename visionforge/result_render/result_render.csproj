@@ -8,14 +8,35 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>result_render</AssemblyName>
     <RootNamespace>VisionForgeRender</RootNamespace>
+    <!-- 솔루션 구성(x64/x86)과 맞춘다. csharp_tests/wpf_demo 와 동일. -->
+    <Platforms>x64;x86</Platforms>
+    <!-- 네이티브 빌드 결과는 솔루션 쪽에 있다. 상대 경로로 두어 다른
+         체크아웃에서도 그대로 동작한다. -->
+    <NativeOut>$(MSBuildThisFileDirectory)..\x64\Release\</NativeOut>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="image_cli"><HintPath>C:\github\VisionForge\visionforge\x64\Release\image_cli.dll</HintPath><Private>true</Private></Reference>
-    <Reference Include="shape_matching_cli"><HintPath>C:\github\VisionForge\visionforge\x64\Release\shape_matching_cli.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="image_cli"><HintPath>$(NativeOut)image_cli.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="shape_matching_cli"><HintPath>$(NativeOut)shape_matching_cli.dll</HintPath><Private>true</Private></Reference>
   </ItemGroup>
-  <ItemGroup>
-    <None Include="C:\github\VisionForge\visionforge\x64\Release\image.dll" CopyToOutputDirectory="Always" />
-    <None Include="C:\github\VisionForge\visionforge\x64\Release\shape_matching.dll" CopyToOutputDirectory="Always" />
-    <None Include="C:\github\VisionForge\visionforge\x64\Release\Ijwhost.dll" CopyToOutputDirectory="Always" />
-  </ItemGroup>
+
+  <!-- 네이티브 DLL 을 매 빌드마다 outputs 로 다시 복사한다.
+       None + CopyToOutputDirectory 는 이 프로젝트가 다시 빌드될 때만
+       동작하는데, 실제로는 솔루션(네이티브)만 재빌드하는 경우가 더 잦다.
+       그때문에 솔루션만 다시 빌드하고 result_render 를 그대로 실행하면
+       outputs 의 오래된 DLL 이 그대로 남아 새 옵션이 반영되지 않는다.
+       SkipUnchangedFiles=false 로 반드시 다시 덮어쓴다. -->
+  <Target Name="CopyNativeDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <NativeDependency Include="$(NativeOut)image.dll" />
+      <NativeDependency Include="$(NativeOut)shape_matching.dll" />
+      <NativeDependency Include="$(NativeOut)Ijwhost.dll" />
+      <NativeDependency Include="$(NativeOut)image_cli.dll" />
+      <NativeDependency Include="$(NativeOut)shape_matching_cli.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(NativeDependency)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="false" />
+    <Message Importance="high"
+             Text="CopyNativeDependencies -> $(OutDir)@(NativeDependency->'%(Filename)%(Extension)', ', ')" />
+  </Target>
 </Project>

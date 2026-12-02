@@ -28,6 +28,12 @@ Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "wpf_demo", "wpf_demo\wpf_de
 		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43} = {7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}
 	EndProjectSection
 EndProject
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "result_render", "result_render\result_render.csproj", "{891B38B7-547B-4812-83BB-FF0106C3F165}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3B7C9C64-5E11-4E6B-9A0D-1F2A6C4E8B21} = {3B7C9C64-5E11-4E6B-9A0D-1F2A6C4E8B21}
+		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43} = {7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -108,6 +114,14 @@ Global
 		{5A8F31C7-2E64-4D9B-9C15-7B0D4A6E1F92}.Debug|x86.Build.0 = Debug|x86
 		{5A8F31C7-2E64-4D9B-9C15-7B0D4A6E1F92}.Release|x86.ActiveCfg = Release|x86
 		{5A8F31C7-2E64-4D9B-9C15-7B0D4A6E1F92}.Release|x86.Build.0 = Release|x86
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Debug|x64.ActiveCfg = Debug|x64
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Debug|x64.Build.0 = Debug|x64
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Release|x64.ActiveCfg = Release|x64
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Release|x64.Build.0 = Release|x64
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Debug|x86.ActiveCfg = Debug|x86
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Debug|x86.Build.0 = Debug|x86
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Release|x86.ActiveCfg = Release|x86
+		{891B38B7-547B-4812-83BB-FF0106C3F165}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

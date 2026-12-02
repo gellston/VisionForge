@@ -40,6 +40,8 @@ namespace VisionForgeRender
             // refine 반경: 레벨이 깊을수록 코스 위치 오차가 커진다
             // (최대 2^(pyramid_levels-1) 최고해상도 픽셀). 기본 3.
             var refineRadius = args.Length > 8 ? int.Parse(args[8], CultureInfo.InvariantCulture) : 3;
+            // 스코어가 이 값 미만이면 템플릿 폭만큼 점프한다. 0 = 끔.
+            var skipScore = args.Length > 9 ? double.Parse(args[9], CultureInfo.InvariantCulture) : 0.0;
 
             // 3 번째 인자: 쉼표가 있으면 원본 안의 영역, 없으면 별도 템플릿 파일.
             // 하나의 템플릿을 여러 이미지에 공통 적용하려면 파일 경로를 쓴다.
@@ -103,6 +105,7 @@ namespace VisionForgeRender
             {
                 PyramidLevels = (uint)pyramidLevels,
                 SearchStep = (uint)searchStep,
+                SkipScoreThreshold = skipScore,
                 DirectRefine = directRefine,
                 RotationMinDegrees = -180.0,
                 RotationMaxDegrees = 180.0,
@@ -151,6 +154,8 @@ namespace VisionForgeRender
             gradientText = gradientThreshold.ToString("0.#", CultureInfo.InvariantCulture);
             levelText = pyramidLevels.ToString(CultureInfo.InvariantCulture);
             stepText = searchStep.ToString(CultureInfo.InvariantCulture);
+            skipText = skipScore <= 0.0 ? "끔"
+                     : skipScore.ToString("0.00", CultureInfo.InvariantCulture);
             var visual = Render(bitmap, tx, ty, tw, th, matches);
             SavePng(visual, outputPath);
 
@@ -233,7 +238,7 @@ namespace VisionForgeRender
                 var summary = Text(
                     $"검출 {matches.Length}개  |  검출 시간 {matchText} ms  |  " +
                     $"템플릿 등록 {templateText} ms  |  최소 점수 {minimumScoreText}  |  " +
-                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  회전 -180~180° (5° 간격)",
+                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  점프 {skipText}  |  회전 -180~180° (5° 간격)",
                     15, Brushes.White);
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), null,
                                  new Rect(0, 0, w, margin));
@@ -264,6 +269,7 @@ namespace VisionForgeRender
         private static string gradientText = "8.0";
         private static string levelText = "3";
         private static string stepText = "1";
+        private static string skipText = "끔";
         private static string currentInput = "";
 
         private static FormattedText Text(string value, double size, Brush brush)
