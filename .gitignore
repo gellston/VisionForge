@@ -25,6 +25,10 @@ ARM64/
 *.exe.recipe
 *.Build.CppClean.log
 
+# .NET / NuGet restore output (csharp_tests)
+bin/
+obj/
+
 # Visual Studio local settings and caches
 .vs/
 *.vcxproj.user

@@ -89,7 +89,28 @@ namespace VisionForge
     public ref class ShapeMatchOptions sealed
     {
     public:
-        ShapeMatchOptions() {}
+        // 네이티브 shape_match_options 의 필드 초기값과 정확히 같아야 한다.
+        // managed 속성은 기본적으로 0/false 이라, 네이티브 기본값을 복사하지
+        // 않으면 일부 필드만 지정한 C# 코드가 validate_options 에 막힌다
+        // (std::invalid_argument: Invalid shape matching options).
+        ShapeMatchOptions()
+        {
+            PyramidLevels = 3;
+            RotationMinDegrees = -180.0;
+            RotationMaxDegrees = 180.0;
+            RotationStepDegrees = 5.0;
+            MinimumScore = 0.7;
+            GradientThreshold = 8.0;
+            MaximumFeatures = 512;
+            CandidateCount = 32;
+            RefinePositionRadius = 2;
+            RefineAngleSteps = 1;
+            EdgeCountThreshold = 0;
+            DirectRefine = false;
+            MaxMatches = 8;
+            NmsRadius = 0;
+            NmsAngleDegrees = 30.0;
+        }
         property unsigned PyramidLevels;
         property double RotationMinDegrees;
         property double RotationMaxDegrees;

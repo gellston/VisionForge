@@ -16,6 +16,12 @@ Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "image_cli", "image_cli\imag
 EndProject
 Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "shape_matching_cli", "shape_matching_cli\shape_matching_cli.vcxproj", "{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}"
 EndProject
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "csharp_tests", "csharp_tests\csharp_tests.csproj", "{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3B7C9C64-5E11-4E6B-9A0D-1F2A6C4E8B21} = {3B7C9C64-5E11-4E6B-9A0D-1F2A6C4E8B21}
+		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43} = {7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -80,6 +86,14 @@ Global
 		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}.Release|x64.Build.0 = Release|x64
 		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}.Release|x86.ActiveCfg = Release|Win32
 		{7D4A2F19-8B36-4C07-A5E9-62D4B7C09E43}.Release|x86.Build.0 = Release|Win32
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Debug|x64.ActiveCfg = Debug|x64
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Debug|x64.Build.0 = Debug|x64
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Release|x64.ActiveCfg = Release|x64
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Release|x64.Build.0 = Release|x64
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Debug|x86.ActiveCfg = Debug|x86
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Debug|x86.Build.0 = Debug|x86
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Release|x86.ActiveCfg = Release|x86
+		{9E1C4B72-6D58-4A13-B0F7-2C8E51A90D64}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
