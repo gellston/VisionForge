@@ -24,10 +24,15 @@ MSBUILD="/c/Program Files/Microsoft Visual Studio/18/Community/MSBuild/Current/B
 
 ```bash
 # Release x64 (기본 검증 대상)
-"$MSBUILD" visionforge/visionforge.sln -p:Configuration=Release -p:Platform=x64 -m -v:minimal -nologo
+# -restore 는 csharp_tests (SDK-style) 의 NuGet 복원에 필요하다. 없으면
+# error NETSDK1004: 자산 파일 'project.assets.json' 을(를) 찾을 수 없습니다 가 난다.
+# C++ 프로젝트에는 Restore 타깃이 없어 건너뛰므로 안전하다.
+"$MSBUILD" visionforge/visionforge.sln -restore -p:Configuration=Release -p:Platform=x64 -m -v:minimal -nologo
 
 # 테스트 실행 (별도 프레임워크 없음, exit code 0 = 통과)
 cd visionforge/x64/Release && ./image_tests.exe && ./shape_matching_tests.exe
+# C# 테스트 (C++/CLI 래퍼 검증) -- 빌드 출력은 별도 폴더에 있다
+./visionforge/csharp_tests/bin/Release/net11.0/csharp_tests.exe
 
 # Debug x64 / Release x86 도 동일하게 검증해야 하는 변경:
 #   -p:Configuration=Debug  -p:Platform=x64
@@ -178,8 +183,13 @@ C++/CLI 래퍼 프로젝트가 C# 에 노출하는 인터페이스를 **C++ 변�
 
 1. `git status` — 의도한 파일만 변경되었는지 (빌드 산출물 유입 금지)
 2. Release x64 빌드 경고 0
-3. `image_tests` / `shape_matching_tests` 모두 exit 0
+3. `image_tests` / `shape_matching_tests` / `csharp_tests` 모두 exit 0
    **Debug 통과를 생략하지 말 것** — `_ITERATOR_DEBUG_LEVEL=2`가 메모리 경계 버그를 잡는 유일한 구성이다.
    Release는 조용히 이웃 힙을 읽고 결과가 우연히 맞아 넘어가는 일이 있다.
+   `csharp_tests`는 C++/CLI 래퍼를 C# 에서 걷는 62개 단언이다 (net11.0, x64/x86 둘 다).
+   네이티브 score와 문자열까지 같은 값이 나와야 한다 (예: `0.9973006347748199` ↔ `0.997301`).
+   빌드 출력은 `visionforge/csharp_tests/bin/<Configuration>/net11.0/` 에 있으며,
+   거기 `Ijwhost.dll` 이 아키텍처와 어긋나면 **출력 한 글자 없이 exit 1** 이 된다 —
+   csproj의 `CopyToOutputDirectory=Always`는 그 때문에 바꾼 것이다.
 4. README API 표와 코드 불일치 없는지 확인
 5. 커밋 후 `git push` (origin: `gellston/VisionForge`, 브랜치 `develop/1.0`)
