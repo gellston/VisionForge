@@ -1035,11 +1035,6 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
     const int jump = (std::max)(step,
         static_cast<int>(std::ceil(model.half_width * 2.0)));
     const int skip_extra = jump - step;
-    // y 방향은 한 행의 시작점이 나쁜 판정이면 그 행 전체를 버린다. 템플릿
-    // 높이만큼 아래로 점프하므로, 한템플릿 높이의 밴드가 통째로 생략된다.
-    const int jump_y = (std::max)(step,
-        static_cast<int>(std::ceil(model.half_height * 2.0)));
-    const int skip_extra_y = jump_y - step;
     for (std::size_t angle = 0; angle < rotated.size(); ++angle)
     {
         const auto& rotation = rotated[angle];
@@ -1078,9 +1073,6 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
 
         for (int y = min_y; y <= max_y; y += step)
         {
-            // 이 행에서 스코어링된 첫 위치인가. 그 위치가 나쁘면 행 전체를
-            // 건너뛰는 판단 근거가 된다.
-            bool row_first = true;
             // Row-invariant half of the prefilter. Written with exactly the same
             // expressions as before, so the arithmetic -- rounding included -- is
             // unchanged; it just runs once per row instead of once per pixel.
@@ -1141,17 +1133,7 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
                 // 점프한다. 양수는 완주한 참점수라 그대로 비교해도 된다.
                 const double proof = found > 0.0 ? found : position_cutoff;
                 if (proof < skip_threshold)
-                {
-                    if (row_first)
-                    {
-                        // 행 시작이 나쁘면 그 밴드 전체가 나쁘다: 템플릿
-                        // 높이만큼 아래로 점프하고 이 행은 버린다.
-                        y += skip_extra_y;
-                        break;
-                    }
                     x += skip_extra;   // 다음 후보는 템플릿 폭만큼 건너뛴다
-                }
-                row_first = false;
             }
         }
     }
