@@ -140,6 +140,40 @@ cd visionforge/x64/Release && ./image_tests.exe && ./shape_matching_tests.exe
 - 프로젝트 스킬 디렉터리는 repo-owned: 에이전트가 만든 새 스킬도 기본적으로 `~/.hermes/skills/`로 가므로,
   여기에 남기려면 명시적으로 이 경로에 생성한다.
 
+## C# 인터페이스 유지 (`image_cli` / `shape_matching_cli`)
+
+C++/CLI 래퍼 프로젝트가 C# 에 노출하는 인터페이스를 **C++ 변경과 같은 커밋에서** 갱신한다.
+네이티브 헤더만 고치고 래퍼를 두면 C# 은 구버전을 보게 되므로, **공개 API 변경 = 래퍼 변경**이다.
+
+- `visionforge/image_cli/` → `VisionForge.Image` (`VisionForge::v1::image` 래퍼)
+- `visionforge/shape_matching_cli/` → `VisionForge.ShapeMatcher`, `ShapeMatchOptions`,
+  `ShapeMatchResult`, `ShapeMatchPoint`, `ShapeRotationCorners`
+- 매핑: 헤더의 공개 필드/메서드 → managed property/method. 이름은 PascalCase로 바꾸되
+  의미는 유지한다. `shape_match_options` 의 필드는 `ShapeMatchOptions` 에 **1:1로**
+  추가/삭제/수정한다 (`DirectRefine`, `MaxMatches`, `NmsRadius` 등도 그대로 포함).
+- **호출할 때는 네이티브 스네이크케이스를 그대로 쓰고, 노출할 때만 PascalCase로 바꾼다.**
+  반대로 하면 `error C2039: 'SetTemplate'은 멤버가 아닙니다` 가 난다 — 네이티브 쪽은
+  `set_template` / `match` / `save` / `load` 이다.
+- 네이티브 예외는 관리형 예외로 번역한다: `invalid_argument`→`ArgumentException`,
+  `logic_error`→`InvalidOperationException`, `runtime_error`→`IOException`, 그 외→`Exception`.
+  번역을 빼먹으면 C# 에서 잡히지 않고 프로세스가 죽는다.
+- 검증: `visionforge.sln` 전체 빌드(7프로젝트)가 경고 0으로 끝나야 한다. 래퍼 프로젝트만
+  단독 빌드하면 `$(SolutionDir)` 이 비어 산출물 위치가 달라진다 — **반드시 솔루션 단위로** 빌드할 것.
+
+**C++/CLI 언어 제약 (위반 시 C2353/C3842/C3923/C3699/C3137):**
+- 관리형 멤버 함수에는 `noexcept` / `const` / `volatile` 을 붙일 수 없다.
+- 관리형 멤버 함수 **안에서는 람다·지역 클래스를 만들 수 없다** — 예외 변환은 각 메서드의
+  `try/catch` 로 직접 한다 (헬퍼 템플릿 안에서 람다를 받는 것도 안 된다).
+- `auto` 와 핸들 `^` 을 같이 쓸 수 없다 — 형식을 명시한다.
+- **`property` 는 생성자 멤버 이니셜라이저 목록에 올 수 없다(C3137).** 생성자 본문에서
+  대입하거나 필드에 두고 property 로 노출한다.
+- `CLRSupport=NetCore` 프로젝트에서 `<CompileAsManaged>` 를 직접 지정하지 말 것.
+  props 가 정하는 `NetCore` 를 덮어쓰면 클래식 `/clr` 로 떨어져
+  `error C5275: mscorlib.dll ... fundamental types` / `C1190: System::Object 없음` 이 난다.
+- 한글 주석 소스는 **UTF-8 BOM** 으로 저장한다 (C4819: 코드 페이지 949 경고).
+- 배포: `image_cli.dll` 은 `image.dll` 을, `shape_matching_cli.dll` 은 `shape_matching.dll` 과
+  `image_cli.dll` 을 같은 폴더에 둔다.
+
 ## 검증 체크리스트
 
 1. `git status` — 의도한 파일만 변경되었는지 (빌드 산출물 유입 금지)
