@@ -308,3 +308,34 @@ auto matches = restored.match(source);  // set_template() 없이 바로 동작 (
 ```cpp
 // 파일 크기 예: 3레벨 · 72각도 · 특징 최대 512 → 약 184 KB
 ```
+
+## 테스트 이미지
+
+`visionforge/test_images/`에 실제 산업 검사 영상이 들어 있습니다. 다중 검출,
+실사진 노이즈, 회전 보정을 시험할 때 씁니다.
+
+| 파일 | 출처 | 특징 |
+| --- | --- | --- |
+| `mvtec_loco_pushpins_*.png` (3장) | MVTec LOCO AD — `pushpins` | **물체 여러 개**(격자 배치, 각기 다른 회전각). 다중 검출 테스트용 |
+| `mvtec_ad_pill_*.png` (3장) | MVTec AD — `pill` | 단일 알약, 검정 배경. 실사진 노이즈 테스트용 |
+| `mvtec_ad_metal_nut_*.png` (2장) | MVTec AD — `metal_nut` | 단일 금속 너트 |
+
+**출처:** MVTec Software GmbH —
+[MVTec LOCO AD](https://www.mvtec.com/company/research/datasets/mvtec-loco-ad),
+[MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad).
+Hugging Face 미러(`Rafa612/mvtec_loco`, `foersben/mvtec-ad`)에서 `train/good`만 받아
+파일명만 바꿨습니다(이미지 데이터는 무변경).
+
+**라이선스:** CC BY-NC-SA 4.0 — 표시·비상업적·동일조건변경허락.
+상업적 용도로는 쓸 수 없으며, 재배포 시 같은 조건이 적용됩니다.
+상세는 `visionforge/test_images/README.md`에 있습니다.
+
+실측(다중 검출, Release x64):
+```
+pushpins_000.png, 템플릿 @(710,363) 120×120
+→ 25건 검출, score 0.8265~1.0000, 회전각 0/±90/±180/±85/±95°
+→ 좌표가 8열 × 6행 격자에 정확히 대응
+```
+실사진은 합성보다 점수가 낮으므로 `minimum_score`(기본 0.7)를 0.55 정도로 낮추고,
+`candidate_count`·`max_matches`는 물체 수만큼 키워야 합니다.
+
