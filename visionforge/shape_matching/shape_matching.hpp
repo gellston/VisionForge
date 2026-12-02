@@ -61,14 +61,6 @@ struct shape_match_options
     // floor(step / 2) must stay within that radius -- validate_options
     // rejects larger steps. 1 is the exhaustive scan this had before.
     std::size_t search_step = 1;
-    // Skip a whole template width when a position scores below this. A
-    // template that fits badly at (x, y) fits badly for the next template-width
-    // of pixels too, so the coarse scan jumps instead of stepping, and the
-    // jump costs nothing to compute because score() already ran. 0 disables
-    // the skip and keeps search_step's plain stride. Like edge_count_threshold
-    // this trades recall for speed: a real match whose neighbourhood never
-    // clears the threshold is never scored. Scores run 0..1.
-    double skip_score_threshold = 0.0;
 };
 
 struct shape_match_point

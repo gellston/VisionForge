@@ -238,10 +238,6 @@ void validate_options(const shape_match_options& value)
         || value.nms_radius > 4096
         || value.search_step == 0 || value.search_step > 64
         || value.search_step / 2 > value.refine_position_radius
-        || !(value.skip_score_threshold == 0.0
-             || (std::isfinite(value.skip_score_threshold)
-                 && value.skip_score_threshold > 0.0
-                 && value.skip_score_threshold <= 1.0))
         || !std::isfinite(value.nms_angle_degrees) || value.nms_angle_degrees < 0.0
         || value.nms_angle_degrees > 360.0
         || !std::isfinite(value.minimum_score) || value.minimum_score <= 0.0
@@ -1028,13 +1024,6 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
     // so the last in-range position is still visited when the range width is
     // a multiple of the step.
     const int step = static_cast<int>(options.search_step);
-    // A bad score means the next template-width of pixels is bad too: jump
-    // that far instead of stepping. ceil() keeps the jump at least one step,
-    // so skip_extra is never negative and the loop still advances.
-    const double skip_threshold = options.skip_score_threshold;
-    const int jump = (std::max)(step,
-        static_cast<int>(std::ceil(model.half_width * 2.0)));
-    const int skip_extra = jump - step;
     for (std::size_t angle = 0; angle < rotated.size(); ++angle)
     {
         const auto& rotation = rotated[angle];
@@ -1127,13 +1116,6 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
                 const double found = score(map, rotation, cx, cy,
                     options.gradient_threshold, position_cutoff);
                 retain(result, {cx, cy, angle, found}, capacity);
-                // score() 는 조기 종료할 때 0.0 을 반환한다 (후보 목록에 못
-                // 들어가니 안전). 그 0.0 이 증명하는 것은 "참점수 <
-                // position_cutoff"뿐이므로, 임계가 그 증명 안에 있을 때만
-                // 점프한다. 양수는 완주한 참점수라 그대로 비교해도 된다.
-                const double proof = found > 0.0 ? found : position_cutoff;
-                if (proof < skip_threshold)
-                    x += skip_extra;   // 다음 후보는 템플릿 폭만큼 건너뛴다
             }
         }
     }
@@ -1351,7 +1333,6 @@ void write_options(std::vector<std::uint8_t>& out, const shape_match_options& va
     put_u64(out, static_cast<std::uint64_t>(value.edge_count_threshold));
     put_u8(out, value.direct_refine ? 1u : 0u);
     put_u64(out, static_cast<std::uint64_t>(value.search_step));
-    put_f64(out, value.skip_score_threshold);
 }
 
 shape_match_options read_options(bin_reader& reader)
@@ -1375,11 +1356,6 @@ shape_match_options read_options(bin_reader& reader)
     value.search_step = reader.size - reader.pos >= 8
                       ? static_cast<std::size_t>(reader.u64())
                       : 1;
-    // Same tail tolerance as search_step: files written before either field
-    // existed simply end here and take the defaults.
-    value.skip_score_threshold = reader.size - reader.pos >= 8
-                               ? reader.f64()
-                               : 0.0;
     return value;
 }
 

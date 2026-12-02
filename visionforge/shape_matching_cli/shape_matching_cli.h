@@ -111,7 +111,6 @@ namespace VisionForge
             NmsRadius = 0;
             NmsAngleDegrees = 30.0;
             SearchStep = 1;
-            SkipScoreThreshold = 0.0;
         }
         property unsigned PyramidLevels;
         property double RotationMinDegrees;
@@ -129,7 +128,6 @@ namespace VisionForge
         property unsigned NmsRadius;
         property double NmsAngleDegrees;
         property unsigned SearchStep;
-        property double SkipScoreThreshold;
     };
 
     public ref class ShapeMatcher sealed : public System::IDisposable
@@ -174,7 +172,6 @@ namespace VisionForge
             target.nms_radius = source->NmsRadius;
             target.nms_angle_degrees = source->NmsAngleDegrees;
             target.search_step = source->SearchStep;
-            target.skip_score_threshold = source->SkipScoreThreshold;
             return target;
         }
 
@@ -197,7 +194,6 @@ namespace VisionForge
             result->NmsRadius = static_cast<unsigned>(source.nms_radius);
             result->NmsAngleDegrees = source.nms_angle_degrees;
             result->SearchStep = static_cast<unsigned>(source.search_step);
-            result->SkipScoreThreshold = source.skip_score_threshold;
             return result;
         }
 
