@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- PNG 디코딩/인코딩과 텍스트 렌더링에 WPF 를 쓴다. -->
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>result_render</AssemblyName>
+    <RootNamespace>VisionForgeRender</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="image_cli"><HintPath>C:\github\VisionForge\visionforge\x64\Release\image_cli.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="shape_matching_cli"><HintPath>C:\github\VisionForge\visionforge\x64\Release\shape_matching_cli.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="C:\github\VisionForge\visionforge\x64\Release\image.dll" CopyToOutputDirectory="Always" />
+    <None Include="C:\github\VisionForge\visionforge\x64\Release\shape_matching.dll" CopyToOutputDirectory="Always" />
+    <None Include="C:\github\VisionForge\visionforge\x64\Release\Ijwhost.dll" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+</Project>
