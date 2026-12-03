@@ -61,6 +61,14 @@ struct shape_match_options
     // floor(step / 2) must stay within that radius -- validate_options
     // rejects larger steps. 1 is the exhaustive scan this had before.
     std::size_t search_step = 1;
+    // Angle pyramid: full_scan takes every N-th rotation instead of all of
+    // them, so the coarse pass costs 1/N as many scores. The rotations
+    // themselves stay precomputed for every angle -- only the ones the scan
+    // visits change. A candidate can then be up to floor(N/2) steps off the
+    // true angle, so refine_angle_steps has to cover that gap;
+    // validate_options rejects a combination that cannot. 1 scans every angle,
+    // which is what this did before.
+    std::size_t angle_scan_step = 1;
 };
 
 struct shape_match_point

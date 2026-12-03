@@ -40,6 +40,16 @@ namespace VisionForgeRender
             // refine 반경: 레벨이 깊을수록 코스 위치 오차가 커진다
             // (최대 2^(pyramid_levels-1) 최고해상도 픽셀). 기본 3.
             var refineRadius = args.Length > 8 ? int.Parse(args[8], CultureInfo.InvariantCulture) : 3;
+            // (요약줄용) 반경 텍스트는 아래 Render 에서 채운다.
+            // 엣지 사전필터: 상자의 엣지 픽셀이 이 개수 미만이면 스코어링
+            // 전에 건너뛴다. 0 은 밀도 휴리스틱에 맡기고(우리 맵은 꺼짐),
+            // 1 이상이면 사용자 요청이라 무조건 켠다.
+            var edgeCount = args.Length > 9 ? int.Parse(args[9], CultureInfo.InvariantCulture) : 0;
+            // 리파인 튜닝: 후보 수(리파인 대상이 곧 후보 수) 와 각도 보정 스텝.
+            var candidateCount = args.Length > 10 ? int.Parse(args[10], CultureInfo.InvariantCulture) : 64;
+            var refineAngleSteps = args.Length > 11 ? int.Parse(args[11], CultureInfo.InvariantCulture) : 1;
+            // 각도 피라미드: 코스 스캔이 N개 건너뛰어 각도를 채점한다(1=전각도).
+            var angleScanStep = args.Length > 12 ? int.Parse(args[12], CultureInfo.InvariantCulture) : 1;
 
             // 3 번째 인자: 쉼표가 있으면 원본 안의 영역, 없으면 별도 템플릿 파일.
             // 하나의 템플릿을 여러 이미지에 공통 적용하려면 파일 경로를 쓴다.
@@ -103,13 +113,16 @@ namespace VisionForgeRender
             {
                 PyramidLevels = (uint)pyramidLevels,
                 SearchStep = (uint)searchStep,
+                EdgeCountThreshold = (uint)edgeCount,
                 DirectRefine = directRefine,
                 RotationMinDegrees = -180.0,
                 RotationMaxDegrees = 180.0,
                 RotationStepDegrees = 5.0,
                 MinimumScore = minimumScore,
                 GradientThreshold = gradientThreshold,
-                CandidateCount = 64,
+                CandidateCount = (uint)candidateCount,
+                RefineAngleSteps = (uint)refineAngleSteps,
+                AngleScanStep = (uint)angleScanStep,
                 MaxMatches = 64,
                 NmsAngleDegrees = 30.0,
                 RefinePositionRadius = (uint)refineRadius,
@@ -151,6 +164,10 @@ namespace VisionForgeRender
             gradientText = gradientThreshold.ToString("0.#", CultureInfo.InvariantCulture);
             levelText = pyramidLevels.ToString(CultureInfo.InvariantCulture);
             stepText = searchStep.ToString(CultureInfo.InvariantCulture);
+            edgeFilterText = edgeCount <= 0 ? "자동" : edgeCount.ToString(CultureInfo.InvariantCulture);
+            candText = candidateCount.ToString(CultureInfo.InvariantCulture);
+            angleStepText = refineAngleSteps.ToString(CultureInfo.InvariantCulture);
+            angleScanText = angleScanStep.ToString(CultureInfo.InvariantCulture);
             var visual = Render(bitmap, tx, ty, tw, th, matches);
             SavePng(visual, outputPath);
 
@@ -233,7 +250,7 @@ namespace VisionForgeRender
                 var summary = Text(
                     $"검출 {matches.Length}개  |  검출 시간 {matchText} ms  |  " +
                     $"템플릿 등록 {templateText} ms  |  최소 점수 {minimumScoreText}  |  " +
-                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  회전 -180~180° (5° 간격)",
+                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  후보 {candText}  |  각도보정 {angleStepText}  |  각도피라미드 {angleScanText}  |  회전 -180~180° (5° 간격)",
                     15, Brushes.White);
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), null,
                                  new Rect(0, 0, w, margin));
@@ -264,6 +281,10 @@ namespace VisionForgeRender
         private static string gradientText = "8.0";
         private static string levelText = "3";
         private static string stepText = "1";
+        private static string edgeFilterText = "자동";
+        private static string candText = "64";
+        private static string angleStepText = "1";
+        private static string angleScanText = "1";
         private static string currentInput = "";
 
         private static FormattedText Text(string value, double size, Brush brush)

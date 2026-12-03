@@ -238,6 +238,8 @@ void validate_options(const shape_match_options& value)
         || value.nms_radius > 4096
         || value.search_step == 0 || value.search_step > 64
         || value.search_step / 2 > value.refine_position_radius
+        || value.angle_scan_step == 0 || value.angle_scan_step > 64
+        || value.angle_scan_step / 2 > value.refine_angle_steps
         || !std::isfinite(value.nms_angle_degrees) || value.nms_angle_degrees < 0.0
         || value.nms_angle_degrees > 360.0
         || !std::isfinite(value.minimum_score) || value.minimum_score <= 0.0
@@ -1024,7 +1026,13 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
     // so the last in-range position is still visited when the range width is
     // a multiple of the step.
     const int step = static_cast<int>(options.search_step);
-    for (std::size_t angle = 0; angle < rotated.size(); ++angle)
+    // 각도 피라미드: 모든 회전을 채점하지 않고 angle_scan_step 개 건너뛴다.
+    // 회전 데이터는 전각도가 미리 계산돼 있으므로 여기서 바뀌는 것은
+    // '몇 개를 방문할지'뿐이다. 후보 각도와 실제 각도의 최대 차이는
+    // floor(step/2) 이고, 그 간격은 refine_angle_steps 가 메운다.
+    const std::size_t angle_stride =
+        static_cast<std::size_t>(options.angle_scan_step);
+    for (std::size_t angle = 0; angle < rotated.size(); angle += angle_stride)
     {
         const auto& rotation = rotated[angle];
         if (rotation.max_x - rotation.min_x > map.width - 1 + 1e-9
@@ -1333,6 +1341,7 @@ void write_options(std::vector<std::uint8_t>& out, const shape_match_options& va
     put_u64(out, static_cast<std::uint64_t>(value.edge_count_threshold));
     put_u8(out, value.direct_refine ? 1u : 0u);
     put_u64(out, static_cast<std::uint64_t>(value.search_step));
+    put_u64(out, static_cast<std::uint64_t>(value.angle_scan_step));
 }
 
 shape_match_options read_options(bin_reader& reader)
@@ -1356,6 +1365,11 @@ shape_match_options read_options(bin_reader& reader)
     value.search_step = reader.size - reader.pos >= 8
                       ? static_cast<std::size_t>(reader.u64())
                       : 1;
+    // Same tail tolerance as search_step: files written before either field
+    // existed simply end here and take the defaults.
+    value.angle_scan_step = reader.size - reader.pos >= 8
+                          ? static_cast<std::size_t>(reader.u64())
+                          : 1;
     return value;
 }
 
