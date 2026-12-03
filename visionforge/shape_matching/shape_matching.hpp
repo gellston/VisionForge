@@ -71,6 +71,18 @@ struct shape_match_options
     std::size_t angle_scan_step = 1;
 };
 
+// A rectangle in template-image coordinates. Features that fall inside a
+// don't-care rectangle are dropped while the template is registered, so they
+// never enter the model and never vote in score(). The coordinates are level
+// 0 pixels; the filter scales them per pyramid level.
+struct shape_match_rect
+{
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
+
 struct shape_match_point
 {
     double x = 0.0;
@@ -127,6 +139,13 @@ public:
     // Extracts and owns template features; does not retain the input image.
     // Precomputes every rotation's features and corner box once, so match() reuses them.
     visionforge_shape_api void set_template(const image& template_image);
+    // Same, but every feature whose centre lands inside one of the rectangles
+    // is discarded before the deterministic sampling, so the model holds only
+    // the region you meant to register. Rectangles outside the template are
+    // ignored; dropping everything leaves extract()'s four-feature minimum to
+    // report it.
+    visionforge_shape_api void set_template(const image& template_image,
+                                            const std::vector<shape_match_rect>& dont_care);
     visionforge_shape_api void clear_template() noexcept;
     [[nodiscard]] visionforge_shape_api bool has_template() const noexcept;
     [[nodiscard]] visionforge_shape_api shape_match_options options() const noexcept;

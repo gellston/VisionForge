@@ -821,7 +821,8 @@ std::uint32_t edge_count(const gradient_map& map, int x0, int y0, int x1, int y1
 // trade-off, not a proof, and it can hide a real match.
 
 model_level extract(const plane& input, double center_x, double center_y,
-                    const shape_match_options& options)
+                    const shape_match_options& options,
+                    const std::vector<shape_match_rect>& dont_care, double scale)
 {
     model_level result{center_x, center_y, center_x, center_y, {}};
     const auto map = gradients(input, options.gradient_threshold);
@@ -830,6 +831,27 @@ model_level extract(const plane& input, double center_x, double center_y,
     {
         for (int x = 1; x < input.width - 1; ++x)
         {
+            // Don't-care: skip before sampling so a masked region cannot
+            // displace a wanted feature through the deterministic stride.
+            // x,y are level pixels; the rectangles are level-0 pixels, so the
+            // centre of the level pixel is mapped back by the level scale.
+            if (!dont_care.empty())
+            {
+                const double x0 = (static_cast<double>(x) + 0.5) * scale - 0.5;
+                const double y0 = (static_cast<double>(y) + 0.5) * scale - 0.5;
+                bool masked = false;
+                for (const auto& rect : dont_care)
+                {
+                    if (x0 >= rect.x && x0 < rect.x + rect.width
+                        && y0 >= rect.y && y0 < rect.y + rect.height)
+                    {
+                        masked = true;
+                        break;
+                    }
+                }
+                if (masked)
+                    continue;
+            }
             const auto& g = map.pixels[offset(x, y, input.width)];
             const double magnitude = std::hypot(g.x, g.y);
             if (magnitude >= options.gradient_threshold)
@@ -1196,6 +1218,12 @@ shape_matcher& shape_matcher::operator=(shape_matcher&& other) noexcept = defaul
 
 void shape_matcher::set_template(const image& template_image)
 {
+    set_template(template_image, std::vector<shape_match_rect>{});
+}
+
+void shape_matcher::set_template(const image& template_image,
+                                 const std::vector<shape_match_rect>& dont_care)
+{
     if (!impl_)
         impl_ = std::make_unique<impl>(shape_match_options{});
     const auto level_count = impl_->settings.pyramid_levels;
@@ -1208,7 +1236,8 @@ void shape_matcher::set_template(const image& template_image)
         if (level.width < 5 || level.height < 5)
             throw std::invalid_argument("Template pyramid level must be at least 5 x 5; reduce pyramid_levels");
         model.push_back(extract(level, (static_cast<double>(template_image.width()) - 1.0) / (2.0 * scale),
-                                (static_cast<double>(template_image.height()) - 1.0) / (2.0 * scale), impl_->settings));
+                                (static_cast<double>(template_image.height()) - 1.0) / (2.0 * scale),
+                                impl_->settings, dont_care, scale));
         scale *= 2.0;
     }
     // Build every rotation up front: options (and therefore angles) cannot change

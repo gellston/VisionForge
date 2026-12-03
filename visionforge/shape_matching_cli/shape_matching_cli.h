@@ -233,6 +233,13 @@ namespace VisionForge
         // set_template() 은 원본 픽셀을 보관하지 않고 특징만 추출한다.
         void SetTemplate(Image^ templateImage)
         {
+            SetTemplate(templateImage, nullptr);
+        }
+
+        // dontCareRects 는 x,y,w,h 를 4개씩 이어붙인 평면 배열.
+        // 사각형 안의 특징은 등록 단계에서 버려진다.
+        void SetTemplate(Image^ templateImage, cli::array<unsigned int>^ dontCareRects)
+        {
             if (templateImage == nullptr)
                 throw gcnew System::ArgumentNullException("templateImage");
             visionforge::v1::image* native_image =
@@ -240,9 +247,21 @@ namespace VisionForge
             if (native_image == nullptr)
                 throw gcnew System::ObjectDisposedException("VisionForge.Image");
             visionforge::v1::shape_matcher* matcher = alive();
+            std::vector<visionforge::v1::shape_match_rect> rects;
+            if (dontCareRects != nullptr)
+            {
+                if (dontCareRects->Length % 4 != 0)
+                    throw gcnew System::ArgumentException(
+                        "dontCareRects must be x,y,w,h quadruples");
+                for (int i = 0; i + 3 < dontCareRects->Length; i += 4)
+                    rects.push_back({static_cast<int>(dontCareRects[i]),
+                                     static_cast<int>(dontCareRects[i + 1]),
+                                     static_cast<int>(dontCareRects[i + 2]),
+                                     static_cast<int>(dontCareRects[i + 3])});
+            }
             try
             {
-                matcher->set_template(*native_image);
+                matcher->set_template(*native_image, rects);
             }
             catch (const std::invalid_argument& error)
             {

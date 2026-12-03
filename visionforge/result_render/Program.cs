@@ -50,6 +50,19 @@ namespace VisionForgeRender
             var refineAngleSteps = args.Length > 11 ? int.Parse(args[11], CultureInfo.InvariantCulture) : 1;
             // 각도 피라미드: 코스 스캔이 N개 건너뛰어 각도를 채점한다(1=전각도).
             var angleScanStep = args.Length > 12 ? int.Parse(args[12], CultureInfo.InvariantCulture) : 1;
+            // don't-care 사각형: "x,y,w,h;x,y,w,h;..." (템플릿 좌표계)
+            var dontCare = new System.Collections.Generic.List<uint>();
+            if (args.Length > 13 && !string.IsNullOrWhiteSpace(args[13]))
+            {
+                foreach (var one in args[13].Split(';'))
+                {
+                    var q = one.Split(',');
+                    if (q.Length != 4)
+                        throw new ArgumentException("don't-care 는 x,y,w,h 형식: " + one);
+                    foreach (var v in q)
+                        dontCare.Add(uint.Parse(v, CultureInfo.InvariantCulture));
+                }
+            }
 
             // 3 번째 인자: 쉼표가 있으면 원본 안의 영역, 없으면 별도 템플릿 파일.
             // 하나의 템플릿을 여러 이미지에 공통 적용하려면 파일 경로를 쓴다.
@@ -130,7 +143,7 @@ namespace VisionForgeRender
 
             using var matcher = new ShapeMatcher(options);
             var templateClock = System.Diagnostics.Stopwatch.StartNew();
-            matcher.SetTemplate(template);
+            matcher.SetTemplate(template, dontCare.Count > 0 ? dontCare.ToArray() : null);
             templateClock.Stop();
 
             var matches = Array.Empty<ShapeMatchResult>();
