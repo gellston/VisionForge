@@ -64,6 +64,10 @@ namespace VisionForgeRender
                 }
             }
 
+            // 병렬 스레드 수: 0 = 자동 (hardware_concurrency, 가용 단위 상한)
+            var parallelThreads = args.Length > 14
+                ? int.Parse(args[14], CultureInfo.InvariantCulture) : 0;
+
             // 3 번째 인자: 쉼표가 있으면 원본 안의 영역, 없으면 별도 템플릿 파일.
             // 하나의 템플릿을 여러 이미지에 공통 적용하려면 파일 경로를 쓴다.
             uint tx = 0, ty = 0, tw = 0, th = 0;
@@ -139,6 +143,7 @@ namespace VisionForgeRender
                 MaxMatches = 64,
                 NmsAngleDegrees = 30.0,
                 RefinePositionRadius = (uint)refineRadius,
+                ParallelThreads = (uint)parallelThreads,
             };
 
             using var matcher = new ShapeMatcher(options);
@@ -181,6 +186,8 @@ namespace VisionForgeRender
             candText = candidateCount.ToString(CultureInfo.InvariantCulture);
             angleStepText = refineAngleSteps.ToString(CultureInfo.InvariantCulture);
             angleScanText = angleScanStep.ToString(CultureInfo.InvariantCulture);
+            threadText = parallelThreads <= 0 ? "자동"
+                       : parallelThreads.ToString(CultureInfo.InvariantCulture);
             var visual = Render(bitmap, tx, ty, tw, th, matches);
             SavePng(visual, outputPath);
 
@@ -263,7 +270,7 @@ namespace VisionForgeRender
                 var summary = Text(
                     $"검출 {matches.Length}개  |  검출 시간 {matchText} ms  |  " +
                     $"템플릿 등록 {templateText} ms  |  최소 점수 {minimumScoreText}  |  " +
-                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  후보 {candText}  |  각도보정 {angleStepText}  |  각도피라미드 {angleScanText}  |  회전 -180~180° (5° 간격)",
+                    $"레벨 {levelText}  |  엣지강도 {gradientText}  |  스텝 {stepText}  |  후보 {candText}  |  각도보정 {angleStepText}  |  각도피라미드 {angleScanText}  |  스레드 {threadText}  |  회전 -180~180° (5° 간격)",
                     15, Brushes.White);
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xC0, 0, 0, 0)), null,
                                  new Rect(0, 0, w, margin));
@@ -298,6 +305,7 @@ namespace VisionForgeRender
         private static string candText = "64";
         private static string angleStepText = "1";
         private static string angleScanText = "1";
+        private static string threadText = "자동";
         private static string currentInput = "";
 
         private static FormattedText Text(string value, double size, Brush brush)

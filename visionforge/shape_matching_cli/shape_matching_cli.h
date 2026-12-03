@@ -112,6 +112,7 @@ namespace VisionForge
             NmsAngleDegrees = 30.0;
             SearchStep = 1;
             AngleScanStep = 1;
+            ParallelThreads = 0;
         }
         property unsigned PyramidLevels;
         property double RotationMinDegrees;
@@ -130,6 +131,7 @@ namespace VisionForge
         property double NmsAngleDegrees;
         property unsigned SearchStep;
         property unsigned AngleScanStep;
+        property unsigned ParallelThreads;
     };
 
     public ref class ShapeMatcher sealed : public System::IDisposable
@@ -175,6 +177,7 @@ namespace VisionForge
             target.nms_angle_degrees = source->NmsAngleDegrees;
             target.search_step = source->SearchStep;
             target.angle_scan_step = source->AngleScanStep;
+            target.parallel_threads = source->ParallelThreads;
             return target;
         }
 
@@ -198,6 +201,7 @@ namespace VisionForge
             result->NmsAngleDegrees = source.nms_angle_degrees;
             result->SearchStep = static_cast<unsigned>(source.search_step);
             result->AngleScanStep = static_cast<unsigned>(source.angle_scan_step);
+            result->ParallelThreads = static_cast<unsigned>(source.parallel_threads);
             return result;
         }
 
