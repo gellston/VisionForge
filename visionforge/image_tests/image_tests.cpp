@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <limits>
@@ -171,11 +172,90 @@ void test_image()
         image invalid((std::numeric_limits<std::size_t>::max)(), 2, 1);
     });
 }
+
+void test_pixel_type()
+{
+    using visionforge::v1::pixel_type;
+    // 기본 인자는 그대로 8비트.
+    image byte_image(4, 3, 2);
+    require(byte_image.type() == pixel_type::uint8);
+    require(byte_image.stride() == 8);
+
+    // float32 는 채널당 4바이트.
+    image float_image(4, 3, 2, pixel_type::float32);
+    require(float_image.type() == pixel_type::float32);
+    require(float_image.stride() == 32);
+    float_image.data_f32()[0] = 1234.5f;
+    require(float_image.data_f32()[0] == 1234.5f);
+    require(float_image.data_f32()[1] == 0.0f);
+
+    // uint8 에서 data_f32 는 논리 오류.
+    require_throws<std::logic_error>([&] { (void)byte_image.data_f32(); });
+
+    // crop 은 타입을 보존한다 — float 를 잘라 여전히 float 여야 한다.
+    auto cropped = float_image.crop(1, 1, 2, 2);
+    require(cropped.type() == pixel_type::float32);
+    require(cropped.width() == 2 && cropped.height() == 2);
+    require(cropped.stride() == 16);
+}
+
+void test_distance_image()
+{
+    using visionforge::v1::pixel_type;
+    // 빈 입력 → 빈 출력.
+    require(visionforge::utils::distance_image(image()).width() == 0);
+
+    // 피처 없는 맵 → 전부 무한대.
+    image blank(3, 3, 1);
+    auto blank_distance = visionforge::utils::distance_image(blank);
+    require(blank_distance.type() == pixel_type::float32);
+    require(blank_distance.channel() == 1);
+    require(std::isinf(blank_distance.data_f32()[0]));
+
+    // 5x5, 피처(0 이 아닌 픽셀) 하나만 (2,2).
+    image field(5, 5, 1);
+    field.data()[2 * field.stride() + 2] = 255;
+    auto distance = visionforge::utils::distance_image(field);
+    require(distance.width() == 5 && distance.height() == 5);
+
+    const auto at = [&](std::size_t x, std::size_t y) {
+        return distance.data_f32()[y * distance.width() + x];
+    };
+    const auto near = [](float value, double expected) {
+        return std::fabs(value - expected) < 1e-4;
+    };
+    require(near(at(2, 2), 0.0));    // 피처 자신
+    require(near(at(3, 2), 1.0));    // 인접
+    require(near(at(2, 3), 1.0));
+    require(near(at(3, 3), std::sqrt(2.0)));
+    require(near(at(1, 1), std::sqrt(2.0)));
+    require(near(at(0, 0), std::sqrt(8.0)));   // 모서리까지 대각선
+    require(near(at(4, 4), std::sqrt(8.0)));
+
+    // 두 피처가 있으면 각 위치는 더 가까운 쪽을 고른다.
+    image two(9, 1, 1);
+    two.data()[0] = 1;
+    two.data()[8] = 1;
+    auto two_distance = visionforge::utils::distance_image(two);
+    require(near(two_distance.data_f32()[0], 0.0));
+    require(near(two_distance.data_f32()[8], 0.0));
+    require(near(two_distance.data_f32()[4], 4.0));    // 둘 다 4
+    require(near(two_distance.data_f32()[2], 2.0));    // 왼쪽 피처가 2
+
+    // 다채널: 어느 채널이든 0 이 아니면 피처.
+    image rgb(1, 3, 3);
+    rgb.data()[1 * rgb.stride() + 1] = 7;   // 가운데 픽셀, 2채널만 값
+    auto rgb_distance = visionforge::utils::distance_image(rgb);
+    require(near(rgb_distance.data_f32()[1], 0.0));
+    require(near(rgb_distance.data_f32()[0], 1.0));
+    require(near(rgb_distance.data_f32()[2], 1.0));
+}
 }
 
 int main()
 {
-    try { test_image(); test_resize(); test_crop(); }
+    try { test_image(); test_resize(); test_crop(); test_pixel_type();
+          test_distance_image(); }
     catch (const std::exception& error)
     {
         std::cerr << error.what() << '\n';
