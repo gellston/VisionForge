@@ -41,15 +41,44 @@ namespace VisionForgeDemo.Views
             if (!inside)
                 return;
             // 캡처: 포인터가 컨트롤 밖으로 나가도 MouseMove/MouseUp 을 계속 받는다.
-            // 무장(arm) 안 됐으면 BeginSelection 이 알아서 무시하고 MouseUp 에서 풀린다.
             CaptureMouse();
-            var p = e.GetPosition(SourceImage);
-            vm.BeginSelection(p.X, p.Y);
+            if (vm.SelectionArmed)
+            {
+                var p = e.GetPosition(SourceImage);
+                vm.BeginSelection(p.X, p.Y);
+            }
+            else
+            {
+                // 무장하지 않은 좌클릭 드래그 = 이미지 이동(패닝).
+                _panning = true;
+                _panStart = e.GetPosition(Viewport);
+                _panStartOffsetX = Viewport.HorizontalOffset;
+                _panStartOffsetY = Viewport.VerticalOffset;
+                Cursor = Cursors.SizeAll;
+            }
             e.Handled = true;
         }
 
+        // ---- 드래그 패닝 ----
+        // Viewport 는 스크롤해도 좌표가 고정이라 여기 기준으로 본 포인터
+        // 델타를 그대로 스크롤 오프셋에 반영하면 이미지가 커서와 붙어 움직인다.
+        private bool _panning;
+        private Point _panStart;
+        private double _panStartOffsetX;
+        private double _panStartOffsetY;
+
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
+            if (_panning)
+            {
+                var q = e.GetPosition(Viewport);
+                Viewport.ScrollToHorizontalOffset(
+                    _panStartOffsetX - (q.X - _panStart.X));
+                Viewport.ScrollToVerticalOffset(
+                    _panStartOffsetY - (q.Y - _panStart.Y));
+                e.Handled = true;
+                return;
+            }
             // VM 이 선택 중이 아닐 때는 아무 것도 하지 않는다.
             var vm = ViewModel;
             if (vm == null) return;
@@ -96,8 +125,15 @@ namespace VisionForgeDemo.Views
 
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
-            var vm = ViewModel;
             ReleaseMouseCapture();
+            if (_panning)
+            {
+                _panning = false;
+                Cursor = Cursors.Arrow;
+                e.Handled = true;
+                return;
+            }
+            var vm = ViewModel;
             if (vm == null) return;
             var p = e.GetPosition(SourceImage);
             vm.EndSelection(p.X, p.Y);

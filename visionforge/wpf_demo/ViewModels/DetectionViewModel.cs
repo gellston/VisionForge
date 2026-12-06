@@ -209,6 +209,9 @@ namespace VisionForgeDemo.ViewModels
         // ------------------------------------------------------------------
         // 마우스 (View 가 좌표만 전달한다)
         // ------------------------------------------------------------------
+        // 뷰가 좌클릭 드래그를 '선택'로 할지 '패닝'로 할지 가르는 플래그.
+        public bool SelectionArmed => _selectArmed;
+
         public void BeginSelection(double x, double y)
         {
             if (!_selectArmed || !_matcher.HasSource)

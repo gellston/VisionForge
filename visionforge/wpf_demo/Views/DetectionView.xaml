@@ -1,7 +1,8 @@
 <UserControl x:Class="VisionForgeDemo.Views.DetectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:models="clr-namespace:VisionForgeDemo.Models">
+             xmlns:models="clr-namespace:VisionForgeDemo.Models"
+             xmlns:views="clr-namespace:VisionForgeDemo.Views">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
@@ -61,39 +62,9 @@
                         <!-- 표시용 이미지. 픽셀 1:1 (DPI 96 정규화로 픽셀 = DIP) -->
                         <Image x:Name="SourceImage" Source="{Binding SourceBitmap}" Stretch="None"/>
 
-                        <!-- 검출 결과 오버레이: 행이 PathGeometry 를 들고 있다 -->
-                        <!-- 오버레이는 눈에만 보이고 마우스를 먹지 않는다. 이러지 않으면
-                             결과 사각형/선택 상자가 클릭을 받아 OriginalSource 가 Image 가
-                             아니게 되어 드래그가 죽는다. -->
-                        <ItemsControl ItemsSource="{Binding Results}" IsHitTestVisible="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemContainerStyle>
-                                <Style TargetType="ContentPresenter">
-                                    <Setter Property="Canvas.Left" Value="0"/>
-                                    <Setter Property="Canvas.Top" Value="0"/>
-                                </Style>
-                            </ItemsControl.ItemContainerStyle>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type models:MatchResultRow}">
-                                    <Grid>
-                                        <Path Data="{Binding Geometry}"
-                                              Stroke="#FFE03030" StrokeThickness="2"
-                                              SnapsToDevicePixels="True"/>
-                                        <Ellipse Width="7" Height="7" Fill="#FFD00000"
-                                                 Stroke="Black" StrokeThickness="1"
-                                                 Canvas.Left="{Binding CenterX}"
-                                                 Canvas.Top="{Binding CenterY}"/>
-                                        <TextBlock Text="{Binding Score}" FontSize="11"
-                                                   Foreground="White" Padding="3,1,3,1"
-                                                   Background="#C0000000"
-                                                   Canvas.Left="{Binding LabelX}"
-                                                   Canvas.Top="{Binding LabelY}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- 검출 결과 오버레이: 전용 뷰로 분리(코너 직접 드로잉).
+                             오버레이는 눈에만 보이고 마우스를 먹지 않는다. -->
+                        <views:ResultOverlayView ItemsSource="{Binding Results}"/>
 
                         <Canvas>
                         <!-- 템플릿 선택 미리보기: 값에만 바인딩 -->

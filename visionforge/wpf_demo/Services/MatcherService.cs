@@ -18,7 +18,28 @@ namespace VisionForgeDemo.Services
 
         public MatcherService()
         {
-            _options = new ShapeMatchOptions();
+            // 네이티브 기본값은 다중 검출에서 재현율이 낮다(15개 중 1~3개).
+            // 핀 15/15 검출로 검증한 권장 구성을 기본값으로 심는다
+            // (result_render 권장 인자와 동일: 검증 구성의 minScore 0.55, th 12,
+            //  level 4, step 2, dr 0, rad 1, edge 0, cand 64, aStep 2, aScan 4).
+            _options = new ShapeMatchOptions
+            {
+                PyramidLevels = 4,
+                SearchStep = 2,
+                EdgeCountThreshold = 0,
+                DirectRefine = false,
+                RotationMinDegrees = -180.0,
+                RotationMaxDegrees = 180.0,
+                RotationStepDegrees = 5.0,
+                MinimumScore = 0.55,
+                GradientThreshold = 12,
+                CandidateCount = 64,
+                RefineAngleSteps = 2,
+                AngleScanStep = 4,
+                MaxMatches = 64,
+                NmsAngleDegrees = 30.0,
+                RefinePositionRadius = 1,
+            };
             _matcher = new ShapeMatcher(_options);
         }
 

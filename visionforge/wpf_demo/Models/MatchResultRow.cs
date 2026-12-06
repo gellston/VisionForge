@@ -33,6 +33,12 @@ namespace VisionForgeDemo.Models
             CenterY = match.Y - 3.5;
             LabelX = match.TopLeft.X;
             LabelY = match.TopLeft.Y - 18;
+
+            // 코너 마커(6x6)의 좌상단 — 코너 점의 중앙에 오게 미리 반 크기를 뺀다.
+            TlX = match.TopLeft.X - 3;    TlY = match.TopLeft.Y - 3;
+            TrX = match.TopRight.X - 3;   TrY = match.TopRight.Y - 3;
+            BrX = match.BottomRight.X - 3; BrY = match.BottomRight.Y - 3;
+            BlX = match.BottomLeft.X - 3;  BlY = match.BottomLeft.Y - 3;
         }
 
         public ShapeMatchResult Match { get; private set; }
@@ -46,5 +52,13 @@ namespace VisionForgeDemo.Models
         public double CenterY { get; private set; }
         public double LabelX { get; private set; }
         public double LabelY { get; private set; }
+        public double TlX { get; private set; }
+        public double TlY { get; private set; }
+        public double TrX { get; private set; }
+        public double TrY { get; private set; }
+        public double BrX { get; private set; }
+        public double BrY { get; private set; }
+        public double BlX { get; private set; }
+        public double BlY { get; private set; }
     }
 }
