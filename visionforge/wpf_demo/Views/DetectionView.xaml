@@ -12,22 +12,29 @@
         <DockPanel Grid.Column="0" Margin="4">
             <Border DockPanel.Dock="Top" BorderBrush="#FFCCCCCC" BorderThickness="0,0,0,1"
                     Padding="0,0,0,6" Margin="0,0,0,6">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="이미지 열기" Command="{Binding OpenImageCommand}"
-                            Padding="10,4" Margin="0,0,6,0"/>
-                    <Button Content="템플릿 영역 지정" Command="{Binding SelectTemplateCommand}"
-                            Padding="10,4" Margin="0,0,6,0"/>
-                    <Button Content="템플릿 적용" Command="{Binding ApplyTemplateCommand}"
-                            Padding="10,4" Margin="0,0,6,0"/>
-                    <Button Content="검출 실행" Command="{Binding RunMatchCommand}"
-                            Padding="14,4" FontWeight="Bold" Margin="8,0,0,0"/>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="이미지 열기" Command="{Binding OpenImageCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="템플릿 영역 지정" Command="{Binding SelectTemplateCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="템플릿 적용" Command="{Binding ApplyTemplateCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="검출 실행" Command="{Binding RunMatchCommand}"
+                                Padding="14,4" FontWeight="Bold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <!-- HintText 는 이 뷰의 유일한 피드백 채널이다 — 바인딩이 없으면
+                         버튼이 눌러도 아무 반응이 없다. -->
+                    <TextBlock Text="{Binding HintText}" Margin="2,6,0,0"
+                               Foreground="#FF333333" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
             <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Background="#FF808080">
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <Grid HorizontalAlignment="Left" VerticalAlignment="Top"
-                          Width="{Binding SourceWidth}" Height="{Binding SourceHeight}">
+                    <!-- Canvas 여야 Canvas.Left/Top 이 먹는다. Grid 자식이면 무시돼
+                         선택 상자가 항상 (0,0) 에 그려졌다. -->
+                    <Canvas Width="{Binding SourceWidth}" Height="{Binding SourceHeight}">
 
                         <!-- 표시용 이미지. 픽셀 1:1 -->
                         <Image x:Name="SourceImage" Source="{Binding SourceBitmap}" Stretch="None"
@@ -73,7 +80,7 @@
                                    Canvas.Top="{Binding SelectionTop}"
                                    Width="{Binding SelectionWidth}"
                                    Height="{Binding SelectionHeight}"/>
-                    </Grid>
+                    </Canvas>
                 </ScrollViewer>
             </Border>
         </DockPanel>
