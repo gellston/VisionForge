@@ -38,20 +38,26 @@ namespace VisionForgeDemo.ViewModels
             _files = files;
             _matcher.StateChanged += PullFromService;
 
-            ApplyOptionsCommand = new DelegateCommand(ApplyOptions);
-            SaveTemplateCommand = new DelegateCommand(SaveTemplate, () => _matcher.HasTemplate);
-            LoadTemplateCommand = new DelegateCommand(LoadTemplate);
-
-            // PullFromService() 는 끝에서 SaveTemplateCommand.RaiseCanExecuteChanged()
-            // 를 부르므로 커맨드가 만들어지기 전인 생성자 앞쪽에서 부르면
-            // NullReferenceException 으로 앱이 기동도 못 한다. StateChanged /
-            // 템플릿 로드 경로는 모두 생성 완료 이후라 여기 순서만 맞으면 된다.
+            // 커맨드는 아래 프로퍼티에서 선언된 게으른 초기화로 만든다 — 생성자에
+            // 대입문이 없으므로 순서를 잊어도 null 이 될 수 없다.
             PullFromService();
         }
 
-        public DelegateCommand ApplyOptionsCommand { get; }
-        public DelegateCommand SaveTemplateCommand { get; }
-        public DelegateCommand LoadTemplateCommand { get; }
+        // 프로퍼티 자체가 커맨드의 유일한 생성 지점이다. C# 필드 초기자는 this 를
+        // 참조할 수 없어(CS0236) '= new DelegateCommand(ApplyOptions)' 가 안 되므로,
+        // 게으른 게터로 접근하는 순간 만든다. 덕분에 null 커맨드는 구조상 불가능하다.
+        private DelegateCommand _applyOptionsCommand;
+        public DelegateCommand ApplyOptionsCommand =>
+            _applyOptionsCommand ??= new DelegateCommand(ApplyOptions);
+
+        private DelegateCommand _saveTemplateCommand;
+        public DelegateCommand SaveTemplateCommand =>
+            _saveTemplateCommand ??=
+                new DelegateCommand(SaveTemplate, () => _matcher.HasTemplate);
+
+        private DelegateCommand _loadTemplateCommand;
+        public DelegateCommand LoadTemplateCommand =>
+            _loadTemplateCommand ??= new DelegateCommand(LoadTemplate);
 
         // ---- 15개 옵션 (shape_match_options 과 1:1) ----
         public uint PyramidLevels { get => _pyramidLevels; set => SetProperty(ref _pyramidLevels, value); }

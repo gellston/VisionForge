@@ -30,8 +30,19 @@ namespace VisionForgeDemo.ViewModels
             _files = files;
             _matcher.StateChanged += RefreshFromService;
 
-            OpenImageCommand = new DelegateCommand(OpenImage);
-            SelectTemplateCommand = new DelegateCommand(() =>
+            // 커맨드는 아래 프로퍼티의 게으른 초기화로 만든다 — 생성자 순서 문제가 없다.
+        }
+
+        private bool _selectArmed;
+
+        // 커맨드의 유일한 생성 지점 — 접근 순간 만들어지므로 null 이 될 수 없다.
+        private DelegateCommand _openImageCommand;
+        public DelegateCommand OpenImageCommand =>
+            _openImageCommand ??= new DelegateCommand(OpenImage);
+
+        private DelegateCommand _selectTemplateCommand;
+        public DelegateCommand SelectTemplateCommand =>
+            _selectTemplateCommand ??= new DelegateCommand(() =>
             {
                 if (!_matcher.HasSource)
                 {
@@ -41,17 +52,16 @@ namespace VisionForgeDemo.ViewModels
                 _selectArmed = true;
                 HintText = "이미지 위에서 템플릿 영역을 드래그하세요";
             });
-            ApplyTemplateCommand = new DelegateCommand(ApplyTemplate, () => _matcher.HasPendingTemplate);
-            RunMatchCommand = new DelegateCommand(RunMatch,
+
+        private DelegateCommand _applyTemplateCommand;
+        public DelegateCommand ApplyTemplateCommand =>
+            _applyTemplateCommand ??=
+                new DelegateCommand(ApplyTemplate, () => _matcher.HasPendingTemplate);
+
+        private DelegateCommand _runMatchCommand;
+        public DelegateCommand RunMatchCommand =>
+            _runMatchCommand ??= new DelegateCommand(RunMatch,
                 () => _matcher.HasSource && _matcher.HasTemplate);
-        }
-
-        private bool _selectArmed;
-
-        public DelegateCommand OpenImageCommand { get; }
-        public DelegateCommand SelectTemplateCommand { get; }
-        public DelegateCommand ApplyTemplateCommand { get; }
-        public DelegateCommand RunMatchCommand { get; }
 
         public ObservableCollection<MatchResultRow> Results { get; } =
             new ObservableCollection<MatchResultRow>();

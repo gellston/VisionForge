@@ -22,14 +22,14 @@ namespace VisionForgeDemo.ViewModels
             regionManager.RegisterViewWithRegion("DetectionRegion", typeof(Views.DetectionView));
             regionManager.RegisterViewWithRegion("ConfigRegion", typeof(Views.ConfigView));
 
-            ResetCommand = new DelegateCommand(() =>
-            {
-                StatusText = "이미지를 열어 시작하세요";
-                SummaryText = "검출 결과 없음";
-            });
         }
 
-        public DelegateCommand ResetCommand { get; }
+        private DelegateCommand _resetCommand;
+        public DelegateCommand ResetCommand => _resetCommand ??= new DelegateCommand(() =>
+        {
+            StatusText = "이미지를 열어 시작하세요";
+            SummaryText = "검출 결과 없음";
+        });
 
         public string Title
         {
