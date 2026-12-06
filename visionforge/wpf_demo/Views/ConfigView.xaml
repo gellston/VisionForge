@@ -28,10 +28,13 @@
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="86"/>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
+                    <!-- 6개(0~5)만 있으면 Grid.Row="6" 인 StatusText 가 정의된 행이
+                         없어 5행/그룹박스 테두리 위에 덮어 그려졌다. 7번째 행이 필요. -->
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="피라미드 레벨" VerticalAlignment="Center" Margin="0,0,6,6"/>

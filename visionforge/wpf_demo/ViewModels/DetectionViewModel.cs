@@ -1,4 +1,6 @@
+using System;
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Prism.Commands;
 using Prism.Mvvm;
@@ -49,6 +51,11 @@ namespace VisionForgeDemo.ViewModels
                     HasSelection = false;
                     _selectArmed = false;
                     HintText = "템플릿 영역을 지정하거나 검출을 실행하세요";
+                    // 뷰포트를 이미지에 맞춰 꽉 채운다(맞춤). 뷰포트를 아직 모르면 1:1.
+                    if (ViewportWidth > 0 && ViewportHeight > 0 &&
+                        SourceWidth > 0 && SourceHeight > 0)
+                        Zoom = Math.Min(ViewportWidth / SourceWidth,
+                                        ViewportHeight / SourceHeight);
                     RaiseAll();
                 }
                 else
@@ -96,6 +103,62 @@ namespace VisionForgeDemo.ViewModels
                 HintText = "검출 " + results.Length + "개 / 최대 " +
                            _matcher.CurrentOptions.MaxMatches + "개";
             }, () => _matcher.HasSource && _matcher.HasTemplate);
+
+        // ---- 확대/축소 ----
+        // ZoomTransform 을 레이아웃에 그리므로 값만 바꾸면 이미지뿐 아니라
+        // 결과 사각형·선택 상자도 같은 배율로 함께 커진다. Zoom 은 배율 자체,
+        // ViewportWidth/Height 는 View 가 알려주는 뷰포트 실측치(맞춤 계산용).
+        private double _zoom = 1.0;
+        private double _viewportWidth;
+        private double _viewportHeight;
+
+        public ScaleTransform ZoomTransform { get; } = new ScaleTransform(1, 1);
+
+        public double Zoom
+        {
+            get => _zoom;
+            set
+            {
+                var clamped = Math.Clamp(value, 0.1, 8.0);
+                if (!SetProperty(ref _zoom, clamped))
+                    return;
+                ZoomTransform.ScaleX = ZoomTransform.ScaleY = clamped;
+            }
+        }
+
+        public double ViewportWidth
+        {
+            get => _viewportWidth;
+            set => SetProperty(ref _viewportWidth, value);
+        }
+
+        public double ViewportHeight
+        {
+            get => _viewportHeight;
+            set => SetProperty(ref _viewportHeight, value);
+        }
+
+        private DelegateCommand _zoomInCommand;
+        public DelegateCommand ZoomInCommand =>
+            _zoomInCommand ??= new DelegateCommand(() => Zoom = Zoom * 1.25);
+
+        private DelegateCommand _zoomOutCommand;
+        public DelegateCommand ZoomOutCommand =>
+            _zoomOutCommand ??= new DelegateCommand(() => Zoom = Zoom / 1.25);
+
+        private DelegateCommand _zoomActualCommand;
+        public DelegateCommand ZoomActualCommand =>
+            _zoomActualCommand ??= new DelegateCommand(() => Zoom = 1.0);
+
+        private DelegateCommand _fitCommand;
+        public DelegateCommand FitCommand =>
+            _fitCommand ??= new DelegateCommand(() =>
+            {
+                if (ViewportWidth > 0 && ViewportHeight > 0 &&
+                    SourceWidth > 0 && SourceHeight > 0)
+                    Zoom = Math.Min(ViewportWidth / SourceWidth,
+                                    ViewportHeight / SourceHeight);
+            });
 
         public ObservableCollection<MatchResultRow> Results { get; } =
             new ObservableCollection<MatchResultRow>();
@@ -179,6 +242,15 @@ namespace VisionForgeDemo.ViewModels
                 return;
             _isSelecting = false;
             UpdateSelection(x, y);
+
+            // 음수/이미지 밖 좌표가 uint 캐스팅에서 래핑돼 "Crop outside" 가 뜨지 않도록
+            // 이미지 경계 안으로 클램프한다. (드래그가 이미지 밖에서 끝나는 경우)
+            SelectionLeft = System.Math.Clamp(SelectionLeft, 0, System.Math.Max(0, SourceWidth));
+            SelectionTop = System.Math.Clamp(SelectionTop, 0, System.Math.Max(0, SourceHeight));
+            SelectionWidth = System.Math.Clamp(
+                SelectionWidth, 0, System.Math.Max(0, SourceWidth - (int)SelectionLeft));
+            SelectionHeight = System.Math.Clamp(
+                SelectionHeight, 0, System.Math.Max(0, SourceHeight - (int)SelectionTop));
 
             if (SelectionWidth < 8 || SelectionHeight < 8)
             {

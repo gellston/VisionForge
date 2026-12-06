@@ -48,10 +48,18 @@ namespace VisionForgeDemo.Services
                 bitmap.EndInit();
                 bitmap.Freeze();
 
-                var converted = FromBitmap(bitmap);
+                // 파일의 DPI 를 그대로 읽으면 WPF 는 픽셀이 아니라 DIP 로 그린다.
+                // 300DPI 파일이면 1/3 크기로 그려 Image 프레임(픽셀 단위 바인딩) 안에
+                // 가운데 정리되고, 화면에 보이는 위치와 마우스 좌표가 어긋나
+                // 클릭·드래그가 전부 빗나간다. 96DPI 로 재생성해 픽셀 = DIP 를 만든다.
+                BitmapSource display = bitmap;
+                if (bitmap.DpiX != 96 || bitmap.DpiY != 96)
+                    display = NormalizeDpi(bitmap);
+
+                var converted = FromBitmap(display);
                 _source?.Dispose();
                 _source = converted;
-                _sourceBitmap = bitmap;
+                _sourceBitmap = display;
 
                 _pendingTemplate?.Dispose();
                 _pendingTemplate = null;
@@ -62,6 +70,18 @@ namespace VisionForgeDemo.Services
             {
                 return false;
             }
+        }
+
+        private static BitmapSource NormalizeDpi(BitmapSource source)
+        {
+            var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var pixels = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+            bgra.CopyPixels(pixels, bgra.PixelWidth * 4, 0);
+            var normalized = BitmapSource.Create(
+                bgra.PixelWidth, bgra.PixelHeight, 96, 96,
+                PixelFormats.Bgra32, null, pixels, bgra.PixelWidth * 4);
+            normalized.Freeze();
+            return normalized;
         }
 
         public void SetTemplateRegion(int x, int y, int width, int height)

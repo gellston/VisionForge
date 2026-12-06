@@ -23,6 +23,20 @@
                         <Button Content="검출 실행" Command="{Binding RunMatchCommand}"
                                 Padding="14,4" FontWeight="Bold" Margin="8,0,0,0"/>
                     </StackPanel>
+                    <!-- 확대/축소: 맞춤(뷰포트에 꽉 차게), 1:1, 그리고 Ctrl+휠도 된다 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="−" Command="{Binding ZoomOutCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="+" Command="{Binding ZoomInCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="맞춤" Command="{Binding FitCommand}"
+                                Padding="8,4" Margin="0,0,6,0"/>
+                        <Button Content="1:1" Command="{Binding ZoomActualCommand}"
+                                Padding="8,4" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding Zoom, StringFormat={}{0:P0}}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Foreground="#FF555555"/>
+                    </StackPanel>
                     <!-- HintText 는 이 뷰의 유일한 피드백 채널이다 — 바인딩이 없으면
                          버튼이 눌러도 아무 반응이 없다. -->
                     <TextBlock Text="{Binding HintText}" Margin="2,6,0,0"
@@ -31,17 +45,27 @@
             </Border>
 
             <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Background="#FF808080">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <!-- Canvas 여야 Canvas.Left/Top 이 먹는다. Grid 자식이면 무시돼
-                         선택 상자가 항상 (0,0) 에 그려졌다. -->
-                    <Canvas Width="{Binding SourceWidth}" Height="{Binding SourceHeight}">
+                <!-- Ctrl+휠 = 커서 기준 확대축소(OnViewportWheel), 그 외 휠은 스크롤.
+                     SizeChanged 로 뷰포트 실측치를 VM 에 넘겨 맞춤 계산에 쓴다. -->
+                <ScrollViewer x:Name="Viewport"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto"
+                              PreviewMouseWheel="OnViewportWheel"
+                              SizeChanged="OnViewportSizeChanged">
+                    <!-- LayoutTransform 이 배율 — 이미지와 오버레이가 같은 배율로
+                         커지고, 마우스 좌표는 Image 기준이라 소스 픽셀 그대로다. -->
+                    <Grid LayoutTransform="{Binding ZoomTransform}"
+                          HorizontalAlignment="Left" VerticalAlignment="Top"
+                          Width="{Binding SourceWidth}" Height="{Binding SourceHeight}">
 
-                        <!-- 표시용 이미지. 픽셀 1:1 -->
-                        <Image x:Name="SourceImage" Source="{Binding SourceBitmap}" Stretch="None"
-                               Width="{Binding SourceWidth}" Height="{Binding SourceHeight}"/>
+                        <!-- 표시용 이미지. 픽셀 1:1 (DPI 96 정규화로 픽셀 = DIP) -->
+                        <Image x:Name="SourceImage" Source="{Binding SourceBitmap}" Stretch="None"/>
 
                         <!-- 검출 결과 오버레이: 행이 PathGeometry 를 들고 있다 -->
-                        <ItemsControl ItemsSource="{Binding Results}">
+                        <!-- 오버레이는 눈에만 보이고 마우스를 먹지 않는다. 이러지 않으면
+                             결과 사각형/선택 상자가 클릭을 받아 OriginalSource 가 Image 가
+                             아니게 되어 드래그가 죽는다. -->
+                        <ItemsControl ItemsSource="{Binding Results}" IsHitTestVisible="False">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
@@ -71,16 +95,19 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
+                        <Canvas>
                         <!-- 템플릿 선택 미리보기: 값에만 바인딩 -->
                         <Rectangle Visibility="{Binding HasSelection,
                                        Converter={StaticResource BoolToVisibility}}"
+                                   IsHitTestVisible="False"
                                    Stroke="#00B0FF" StrokeThickness="2"
                                    Fill="#3000B0FF"
                                    Canvas.Left="{Binding SelectionLeft}"
                                    Canvas.Top="{Binding SelectionTop}"
                                    Width="{Binding SelectionWidth}"
                                    Height="{Binding SelectionHeight}"/>
-                    </Canvas>
+                        </Canvas>
+                    </Grid>
                 </ScrollViewer>
             </Border>
         </DockPanel>

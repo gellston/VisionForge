@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Input;
 
@@ -25,9 +26,19 @@ namespace VisionForgeDemo.Views
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             var vm = ViewModel;
-            if (vm == null || !ReferenceEquals(e.OriginalSource, SourceImage) &&
-                !SourceImage.IsMouseOver)
+            if (vm == null)
                 return;
+            // Image 프레임 안인지 좌표로 판정한다 — OriginalSource 비교는 오버레이/자식
+            // 구성에 취약해 이미지 밖에서도 통과하거나 이미지 안에서 거절할 수 있다.
+            var probe = e.GetPosition(SourceImage);
+            var inside = probe.X >= 0 && probe.Y >= 0 &&
+                         probe.X <= SourceImage.ActualWidth &&
+                         probe.Y <= SourceImage.ActualHeight;
+            if (!inside)
+                return;
+            // 캡처: 포인터가 컨트롤 밖으로 나가도 MouseMove/MouseUp 을 계속 받는다.
+            // 무장(arm) 안 됐으면 BeginSelection 이 알아서 무시하고 MouseUp 에서 풀린다.
+            CaptureMouse();
             var p = e.GetPosition(SourceImage);
             vm.BeginSelection(p.X, p.Y);
             e.Handled = true;
@@ -42,9 +53,47 @@ namespace VisionForgeDemo.Views
             vm.UpdateSelection(p.X, p.Y);
         }
 
+        // Ctrl+휠 = 커서 아래 이미지 좌표를 고정한 채 배율만 바꾼다.
+        // LayoutTransform 이 적용된 뒤 오프셋을 다시 잡으므로 한 번 뒤로 미룬다.
+        private void OnViewportWheel(object sender, MouseWheelEventArgs e)
+        {
+            var vm = ViewModel;
+            if (vm == null || (Keyboard.Modifiers & ModifierKeys.Control) == 0 ||
+                vm.SourceWidth == 0)
+                return;                       // Ctrl 없으면 기본 스크롤 동작 유지
+            e.Handled = true;
+
+            var cursor = e.GetPosition(Viewport);
+            var oldScale = vm.Zoom;
+            var newScale = e.Delta > 0 ? oldScale * 1.25 : oldScale / 1.25;
+            newScale = Math.Clamp(newScale, 0.1, 8.0);
+            if (Math.Abs(newScale - oldScale) < 1e-9)
+                return;
+
+            var sourceX = (Viewport.HorizontalOffset + cursor.X) / oldScale;
+            var sourceY = (Viewport.VerticalOffset + cursor.Y) / oldScale;
+            vm.Zoom = newScale;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,
+                new Action(() =>
+                {
+                    Viewport.ScrollToHorizontalOffset(sourceX * newScale - cursor.X);
+                    Viewport.ScrollToVerticalOffset(sourceY * newScale - cursor.Y);
+                }));
+        }
+
+        // 뷰포트 실측치 — [맞춤] 배율 계산에 쓴다.
+        private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var vm = ViewModel;
+            if (vm == null) return;
+            vm.ViewportWidth = e.NewSize.Width;
+            vm.ViewportHeight = e.NewSize.Height;
+        }
+
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
             var vm = ViewModel;
+            ReleaseMouseCapture();
             if (vm == null) return;
             var p = e.GetPosition(SourceImage);
             vm.EndSelection(p.X, p.Y);
