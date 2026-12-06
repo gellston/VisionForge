@@ -15,7 +15,11 @@ namespace VisionForgeDemo.Views
         public DetectionView()
         {
             InitializeComponent();
-            MouseLeftButtonDown += OnMouseDown;
+            // 일반 += 는 자식이 MouseLeftButtonDown 을 Handle 한 순간 도착하지 않는다
+            // (투널링 Preview 는 왔으나 버블은 안 오는 증상 — 실제로 발생했다).
+            // handledEventsToo=true 로 먹혔어도 받는다. 마우스 업/무브는 정상 도착 확인.
+            AddHandler(MouseLeftButtonDownEvent,
+                       new MouseButtonEventHandler(OnMouseDown), true);
             MouseMove += OnMouseMove;
             MouseLeftButtonUp += OnMouseUp;
         }
