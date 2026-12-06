@@ -38,7 +38,24 @@ namespace VisionForgeDemo.ViewModels
         // 커맨드의 유일한 생성 지점 — 접근 순간 만들어지므로 null 이 될 수 없다.
         private DelegateCommand _openImageCommand;
         public DelegateCommand OpenImageCommand =>
-            _openImageCommand ??= new DelegateCommand(OpenImage);
+            _openImageCommand ??= new DelegateCommand(() =>
+            {
+                var path = _files.OpenImageFile();
+                if (path == null)
+                    return;
+                if (_matcher.LoadImage(path))
+                {
+                    Results.Clear();
+                    HasSelection = false;
+                    _selectArmed = false;
+                    HintText = "템플릿 영역을 지정하거나 검출을 실행하세요";
+                    RaiseAll();
+                }
+                else
+                {
+                    HintText = "이미지를 열 수 없습니다";
+                }
+            });
 
         private DelegateCommand _selectTemplateCommand;
         public DelegateCommand SelectTemplateCommand =>
@@ -55,13 +72,30 @@ namespace VisionForgeDemo.ViewModels
 
         private DelegateCommand _applyTemplateCommand;
         public DelegateCommand ApplyTemplateCommand =>
-            _applyTemplateCommand ??=
-                new DelegateCommand(ApplyTemplate, () => _matcher.HasPendingTemplate);
+            _applyTemplateCommand ??= new DelegateCommand(() =>
+            {
+                var error = _matcher.ApplyTemplate();
+                HintText = error ?? "템플릿 등록됨 — [검출 실행]을 누르세요";
+                ApplyTemplateCommand.RaiseCanExecuteChanged();
+                RunMatchCommand.RaiseCanExecuteChanged();
+            }, () => _matcher.HasPendingTemplate);
 
         private DelegateCommand _runMatchCommand;
         public DelegateCommand RunMatchCommand =>
-            _runMatchCommand ??= new DelegateCommand(RunMatch,
-                () => _matcher.HasSource && _matcher.HasTemplate);
+            _runMatchCommand ??= new DelegateCommand(() =>
+            {
+                var results = _matcher.Match(out var error);
+                if (error != null)
+                {
+                    HintText = error;
+                    return;
+                }
+                Results.Clear();
+                foreach (var match in results)
+                    Results.Add(new MatchResultRow(match));
+                HintText = "검출 " + results.Length + "개 / 최대 " +
+                           _matcher.CurrentOptions.MaxMatches + "개";
+            }, () => _matcher.HasSource && _matcher.HasTemplate);
 
         public ObservableCollection<MatchResultRow> Results { get; } =
             new ObservableCollection<MatchResultRow>();
@@ -107,50 +141,7 @@ namespace VisionForgeDemo.ViewModels
         public double SelectionWidth { get => _selectionWidth; private set => SetProperty(ref _selectionWidth, value); }
         public double SelectionHeight { get => _selectionHeight; private set => SetProperty(ref _selectionHeight, value); }
 
-        // ------------------------------------------------------------------
-        // 명령
-        // ------------------------------------------------------------------
-        private void OpenImage()
-        {
-            var path = _files.OpenImageFile();
-            if (path == null)
-                return;
-            if (_matcher.LoadImage(path))
-            {
-                Results.Clear();
-                HasSelection = false;
-                _selectArmed = false;
-                HintText = "템플릿 영역을 지정하거나 검출을 실행하세요";
-                RaiseAll();
-            }
-            else
-            {
-                HintText = "이미지를 열 수 없습니다";
-            }
-        }
-
-        private void ApplyTemplate()
-        {
-            var error = _matcher.ApplyTemplate();
-            HintText = error ?? "템플릿 등록됨 — [검출 실행]을 누르세요";
-            ApplyTemplateCommand.RaiseCanExecuteChanged();
-            RunMatchCommand.RaiseCanExecuteChanged();
-        }
-
-        private void RunMatch()
-        {
-            var results = _matcher.Match(out var error);
-            if (error != null)
-            {
-                HintText = error;
-                return;
-            }
-            Results.Clear();
-            foreach (var match in results)
-                Results.Add(new MatchResultRow(match));
-            HintText = "검출 " + results.Length + "개 / 최대 " +
-                       _matcher.CurrentOptions.MaxMatches + "개";
-        }
+        // 커맨드 본문은 위 프로퍼티의 람다 안에 있다 — 별도 핸들러 메서드는 없다.
 
         // ------------------------------------------------------------------
         // 마우스 (View 가 좌표만 전달한다)

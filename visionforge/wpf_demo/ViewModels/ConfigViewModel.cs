@@ -48,16 +48,62 @@ namespace VisionForgeDemo.ViewModels
         // 게으른 게터로 접근하는 순간 만든다. 덕분에 null 커맨드는 구조상 불가능하다.
         private DelegateCommand _applyOptionsCommand;
         public DelegateCommand ApplyOptionsCommand =>
-            _applyOptionsCommand ??= new DelegateCommand(ApplyOptions);
+            _applyOptionsCommand ??= new DelegateCommand(() =>
+            {
+                var next = new ShapeMatchOptions
+                {
+                    PyramidLevels = PyramidLevels,
+                    RotationMinDegrees = RotationMinDegrees,
+                    RotationMaxDegrees = RotationMaxDegrees,
+                    RotationStepDegrees = RotationStepDegrees,
+                    MinimumScore = MinimumScore,
+                    GradientThreshold = GradientThreshold,
+                    MaximumFeatures = MaximumFeatures,
+                    CandidateCount = CandidateCount,
+                    EdgeCountThreshold = EdgeCountThreshold,
+                    RefinePositionRadius = RefinePositionRadius,
+                    RefineAngleSteps = RefineAngleSteps,
+                    DirectRefine = DirectRefine,
+                    MaxMatches = MaxMatches,
+                    NmsRadius = NmsRadius,
+                    NmsAngleDegrees = NmsAngleDegrees,
+                };
+                // 네이티브 validate_options 가 막는다. 성공하면 서비스가 상태를 바꾼다.
+                StatusText = _matcher.ApplyOptions(next) ?? "옵션 적용됨 — 다음 검출부터 사용";
+                PullFromService();
+            });
 
         private DelegateCommand _saveTemplateCommand;
         public DelegateCommand SaveTemplateCommand =>
-            _saveTemplateCommand ??=
-                new DelegateCommand(SaveTemplate, () => _matcher.HasTemplate);
+            _saveTemplateCommand ??= new DelegateCommand(() =>
+            {
+                var path = _files.SaveTemplateFile("template.vfm");
+                if (path == null)
+                    return;
+                StatusText = _matcher.SaveTemplate(path) == null
+                    ? "템플릿 저장: " + path
+                    : "저장 실패";
+            }, () => _matcher.HasTemplate);
 
         private DelegateCommand _loadTemplateCommand;
         public DelegateCommand LoadTemplateCommand =>
-            _loadTemplateCommand ??= new DelegateCommand(LoadTemplate);
+            _loadTemplateCommand ??= new DelegateCommand(() =>
+            {
+                var path = _files.OpenTemplateFile();
+                if (path == null)
+                    return;
+                var error = _matcher.LoadTemplate(path);
+                if (error == null)
+                {
+                    // 파일의 옵션으로 바뀌었으므로 입력창도 다시 채운다.
+                    PullFromService();
+                    StatusText = "템플릿 로드: " + path;
+                }
+                else
+                {
+                    StatusText = "로드 실패: " + error;
+                }
+            });
 
         // ---- 15개 옵션 (shape_match_options 과 1:1) ----
         public uint PyramidLevels { get => _pyramidLevels; set => SetProperty(ref _pyramidLevels, value); }
@@ -86,59 +132,6 @@ namespace VisionForgeDemo.ViewModels
         {
             get => _statusText;
             private set => SetProperty(ref _statusText, value);
-        }
-
-        private void ApplyOptions()
-        {
-            var next = new ShapeMatchOptions
-            {
-                PyramidLevels = PyramidLevels,
-                RotationMinDegrees = RotationMinDegrees,
-                RotationMaxDegrees = RotationMaxDegrees,
-                RotationStepDegrees = RotationStepDegrees,
-                MinimumScore = MinimumScore,
-                GradientThreshold = GradientThreshold,
-                MaximumFeatures = MaximumFeatures,
-                CandidateCount = CandidateCount,
-                EdgeCountThreshold = EdgeCountThreshold,
-                RefinePositionRadius = RefinePositionRadius,
-                RefineAngleSteps = RefineAngleSteps,
-                DirectRefine = DirectRefine,
-                MaxMatches = MaxMatches,
-                NmsRadius = NmsRadius,
-                NmsAngleDegrees = NmsAngleDegrees,
-            };
-            // 네이티브 validate_options 가 막는다. 성공하면 서비스가 상태를 바꾼다.
-            StatusText = _matcher.ApplyOptions(next) ?? "옵션 적용됨 — 다음 검출부터 사용";
-            PullFromService();
-        }
-
-        private void SaveTemplate()
-        {
-            var path = _files.SaveTemplateFile("template.vfm");
-            if (path == null)
-                return;
-            StatusText = _matcher.SaveTemplate(path) == null
-                ? "템플릿 저장: " + path
-                : "저장 실패";
-        }
-
-        private void LoadTemplate()
-        {
-            var path = _files.OpenTemplateFile();
-            if (path == null)
-                return;
-            var error = _matcher.LoadTemplate(path);
-            if (error == null)
-            {
-                // 파일의 옵션으로 바뀌었으므로 입력창도 다시 채운다.
-                PullFromService();
-                StatusText = "템플릿 로드: " + path;
-            }
-            else
-            {
-                StatusText = "로드 실패: " + error;
-            }
         }
 
         // 서비스의 현재 상태를 입력창에 반영한다. 옵션 적용/파일 로드 직후에 부른다.
