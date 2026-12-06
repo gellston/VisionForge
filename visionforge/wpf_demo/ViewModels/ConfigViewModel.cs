@@ -37,11 +37,16 @@ namespace VisionForgeDemo.ViewModels
             _matcher = matcher;
             _files = files;
             _matcher.StateChanged += PullFromService;
-            PullFromService();
 
             ApplyOptionsCommand = new DelegateCommand(ApplyOptions);
             SaveTemplateCommand = new DelegateCommand(SaveTemplate, () => _matcher.HasTemplate);
             LoadTemplateCommand = new DelegateCommand(LoadTemplate);
+
+            // PullFromService() 는 끝에서 SaveTemplateCommand.RaiseCanExecuteChanged()
+            // 를 부르므로 커맨드가 만들어지기 전인 생성자 앞쪽에서 부르면
+            // NullReferenceException 으로 앱이 기동도 못 한다. StateChanged /
+            // 템플릿 로드 경로는 모두 생성 완료 이후라 여기 순서만 맞으면 된다.
+            PullFromService();
         }
 
         public DelegateCommand ApplyOptionsCommand { get; }
