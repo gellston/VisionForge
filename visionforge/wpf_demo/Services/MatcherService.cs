@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using VisionForge;
@@ -10,8 +11,11 @@ namespace VisionForgeDemo.Services
     {
         private VisionForge.Image _source;
         private BitmapSource _sourceBitmap;
-        private VisionForge.Image _pendingTemplate;   // 드래그로 지정만 된 상태
+        private VisionForge.Image _pendingTemplate;   // ROI 로 자른 상태(등록 전)
         private VisionForge.Image _template;          // 등록에 성공한 템플릿
+        private uint[] _pendingDontCare;              // 독농 박스(템플릿 좌표계)
+        private uint[] _templateDontCare;             // 등록 성공본 — 옵션 재적용 시 복원
+        private BitmapSource _templatePreview;        // 회전 보정 크롭 미리보기
         private ShapeMatcher _matcher;
         private ShapeMatchOptions _options;
         private string _templatePath;                 // 마지막 저장/로드 경로
@@ -56,6 +60,7 @@ namespace VisionForgeDemo.Services
         public bool HasSource => _source != null;
         public bool HasTemplate => _matcher.HasTemplate;
         public bool HasPendingTemplate => _pendingTemplate != null;
+        public BitmapSource TemplatePreview => _templatePreview;
         public ShapeMatchOptions CurrentOptions => _options;
 
         public bool LoadImage(string path)
@@ -105,13 +110,92 @@ namespace VisionForgeDemo.Services
             return normalized;
         }
 
-        public void SetTemplateRegion(int x, int y, int width, int height)
+        // 회전 사각형 ROI 를 소스에서 잘라 회전을 되돌린(축 정렬) 템플릿으로 만든다.
+        // out = source(중심 + R(각도)·(u-w/2, v-h/2)) — 각도 0이면 크롭과 같다.
+        public string SetTemplateRotated(double left, double top, double width, double height,
+                                          double angleDegrees, uint[] dontCare)
         {
             if (_source == null)
-                throw new InvalidOperationException("이미지가 없습니다");
-            _pendingTemplate?.Dispose();
-            _pendingTemplate = _source.Crop((uint)x, (uint)y, (uint)width, (uint)height);
-            RaiseStateChanged();
+                return "이미지를 먼저 열어 주세요";
+            if (width < 8 || height < 8)
+                return "영역이 너무 작습니다 (최소 8x8)";
+            try
+            {
+                var w = (int)Math.Round(width);
+                var h = (int)Math.Round(height);
+                var rotated = RotateCrop(_sourceBitmap,
+                    left + width / 2.0, top + height / 2.0, w, h, angleDegrees);
+
+                var next = FromBitmap(rotated);
+                _pendingTemplate?.Dispose();
+                _pendingTemplate = next;
+                _templatePreview = rotated;
+                _pendingDontCare = dontCare ?? Array.Empty<uint>();
+                RaiseStateChanged();
+                return null;
+            }
+            catch (Exception error)
+            {
+                return error.Message;
+            }
+        }
+
+        // 바이리니어 샘플로 ROI 를 각도만큼 돌려 찍는다(가장자리는 클램프).
+        private static BitmapSource RotateCrop(BitmapSource source,
+            double cx, double cy, int w, int h, double angleDegrees)
+        {
+            var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var sw = bgra.PixelWidth;
+            var sh = bgra.PixelHeight;
+            var src = new byte[sw * sh * 4];
+            bgra.CopyPixels(src, sw * 4, 0);
+
+            var rad = angleDegrees * Math.PI / 180.0;
+            var cos = Math.Cos(rad);
+            var sin = Math.Sin(rad);
+            var halfW = w / 2.0;
+            var halfH = h / 2.0;
+            var dst = new byte[w * h * 4];
+
+            for (int v = 0; v < h; ++v)
+            {
+                var dy = v + 0.5 - halfH;
+                for (int u = 0; u < w; ++u)
+                {
+                    var dx = u + 0.5 - halfW;
+                    var px = cx + cos * dx - sin * dy;
+                    var py = cy + sin * dx + cos * dy;
+                    SampleBilinear(src, sw, sh, px, py,
+                        dst, (v * w + u) * 4);
+                }
+            }
+
+            var result = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+            result.WritePixels(new Int32Rect(0, 0, w, h), dst, w * 4, 0);
+            result.Freeze();
+            return result;
+        }
+
+        private static void SampleBilinear(byte[] src, int sw, int sh,
+            double x, double y, byte[] dst, int dstOffset)
+        {
+            x = Math.Min(Math.Max(x, 0.0), sw - 1.001);
+            y = Math.Min(Math.Max(y, 0.0), sh - 1.001);
+            var x0 = (int)x;
+            var y0 = (int)y;
+            var x1 = Math.Min(x0 + 1, sw - 1);
+            var y1 = Math.Min(y0 + 1, sh - 1);
+            var fx = x - x0;
+            var fy = y - y0;
+            var stride = sw * 4;
+            for (int c = 0; c < 4; ++c)
+            {
+                var top = src[y0 * stride + x0 * 4 + c] * (1 - fx) +
+                          src[y0 * stride + x1 * 4 + c] * fx;
+                var bottom = src[y1 * stride + x0 * 4 + c] * (1 - fx) +
+                             src[y1 * stride + x1 * 4 + c] * fx;
+                dst[dstOffset + c] = (byte)Math.Round(top * (1 - fy) + bottom * fy);
+            }
         }
 
         public string ApplyTemplate()
@@ -120,9 +204,12 @@ namespace VisionForgeDemo.Services
                 return "템플릿 영역이 지정되지 않았습니다";
             try
             {
-                _matcher.SetTemplate(_pendingTemplate);
+                _matcher.SetTemplate(_pendingTemplate,
+                    _pendingDontCare != null && _pendingDontCare.Length > 0
+                        ? _pendingDontCare : null);
                 // _pendingTemplate 를 그대로 둔다: 옵션 교체 후 재등록에 쓴다.
                 _template = _pendingTemplate;
+                _templateDontCare = _pendingDontCare;
                 RaiseStateChanged();
                 return null;
             }
@@ -151,7 +238,13 @@ namespace VisionForgeDemo.Services
                 }
                 if (!restored && _template != null)
                 {
-                    try { _matcher.SetTemplate(_template); restored = _matcher.HasTemplate; }
+                    try
+                    {
+                        _matcher.SetTemplate(_template,
+                            _templateDontCare != null && _templateDontCare.Length > 0
+                                ? _templateDontCare : null);
+                        restored = _matcher.HasTemplate;
+                    }
                     catch { restored = false; }
                 }
 

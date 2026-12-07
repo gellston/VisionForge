@@ -6,6 +6,8 @@ namespace VisionForgeDemo.Services
     public interface IFileDialogService
     {
         string OpenImageFile();
+        // 여러 장을 한 번에 골라 파일 리스트에 채운다. 취소 시 null.
+        string[] OpenImageFiles();
         string OpenTemplateFile();
         string SaveTemplateFile(string suggestedFileName);
     }

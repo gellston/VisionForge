@@ -19,6 +19,8 @@ namespace VisionForgeDemo
 
             containerRegistry.RegisterForNavigation<DetectionView, DetectionViewModel>();
             containerRegistry.RegisterForNavigation<ConfigView, ConfigViewModel>();
+            // 설정 탭 안에 포함되는 자식 뷰 — AutoWire 가 컨테이너에서 해결한다.
+            containerRegistry.Register<TemplateSetupViewModel>();
             containerRegistry.RegisterForNavigation<MainWindow, MainViewModel>();
         }
 

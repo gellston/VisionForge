@@ -4,8 +4,9 @@ using System.Windows.Input;
 
 namespace VisionForgeDemo.Views
 {
-    // 이 파일의 역할은 마우스 이벤트를 ViewModel 의 좌표 메서드로 옮기는 것뿐이다.
+    // 이 파일의 역할은 마우스 이벤트를 ViewModel 로 옮기는 것뿐이다.
     // 상태·명령·그리는 일은 전부 ViewModel 에 있다.
+    // 검출 뷰의 좌클릭 드래그 = 패닝 전용 (템플릿 ROI 는 설정 탭).
     //
     // 이벤트는 컨트롤 전체에 붙인다(드래그가 이미지 밖으로 나가도 놓치지 않게).
     // 좌표는 SourceImage 기준으로 구한다 -- Image 는 Stretch=None 이라
@@ -29,33 +30,16 @@ namespace VisionForgeDemo.Views
 
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
-            var vm = ViewModel;
-            if (vm == null)
+            if (ViewModel == null)
                 return;
-            // Image 프레임 안인지 좌표로 판정한다 — OriginalSource 비교는 오버레이/자식
-            // 구성에 취약해 이미지 밖에서도 통과하거나 이미지 안에서 거절할 수 있다.
-            var probe = e.GetPosition(SourceImage);
-            var inside = probe.X >= 0 && probe.Y >= 0 &&
-                         probe.X <= SourceImage.ActualWidth &&
-                         probe.Y <= SourceImage.ActualHeight;
-            if (!inside)
-                return;
-            // 캡처: 포인터가 컨트롤 밖으로 나가도 MouseMove/MouseUp 을 계속 받는다.
+            // 템플릿 영역 지정은 설정 탭 전용이므로 검출 뷰의 좌클릭 드래그는
+            // 항상 뷰포트 이동(패닝)이다. 캡처해서 밖으로 나가도 계속 받는다.
             CaptureMouse();
-            if (vm.SelectionArmed)
-            {
-                var p = e.GetPosition(SourceImage);
-                vm.BeginSelection(p.X, p.Y);
-            }
-            else
-            {
-                // 무장하지 않은 좌클릭 드래그 = 이미지 이동(패닝).
-                _panning = true;
-                _panStart = e.GetPosition(Viewport);
-                _panStartOffsetX = Viewport.HorizontalOffset;
-                _panStartOffsetY = Viewport.VerticalOffset;
-                Cursor = Cursors.SizeAll;
-            }
+            _panning = true;
+            _panStart = e.GetPosition(Viewport);
+            _panStartOffsetX = Viewport.HorizontalOffset;
+            _panStartOffsetY = Viewport.VerticalOffset;
+            Cursor = Cursors.SizeAll;
             e.Handled = true;
         }
 
@@ -69,21 +53,14 @@ namespace VisionForgeDemo.Views
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
-            if (_panning)
-            {
-                var q = e.GetPosition(Viewport);
-                Viewport.ScrollToHorizontalOffset(
-                    _panStartOffsetX - (q.X - _panStart.X));
-                Viewport.ScrollToVerticalOffset(
-                    _panStartOffsetY - (q.Y - _panStart.Y));
-                e.Handled = true;
+            if (!_panning)
                 return;
-            }
-            // VM 이 선택 중이 아닐 때는 아무 것도 하지 않는다.
-            var vm = ViewModel;
-            if (vm == null) return;
-            var p = e.GetPosition(SourceImage);
-            vm.UpdateSelection(p.X, p.Y);
+            var q = e.GetPosition(Viewport);
+            Viewport.ScrollToHorizontalOffset(
+                _panStartOffsetX - (q.X - _panStart.X));
+            Viewport.ScrollToVerticalOffset(
+                _panStartOffsetY - (q.Y - _panStart.Y));
+            e.Handled = true;
         }
 
         // Ctrl+휠 = 커서 아래 이미지 좌표를 고정한 채 배율만 바꾼다.
@@ -131,13 +108,7 @@ namespace VisionForgeDemo.Views
                 _panning = false;
                 Cursor = Cursors.Arrow;
                 e.Handled = true;
-                return;
             }
-            var vm = ViewModel;
-            if (vm == null) return;
-            var p = e.GetPosition(SourceImage);
-            vm.EndSelection(p.X, p.Y);
-            e.Handled = true;
         }
     }
 }

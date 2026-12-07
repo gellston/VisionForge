@@ -20,9 +20,13 @@ namespace VisionForgeDemo.Services
         // 파일에서 이미지를 열어 표시용 비트맵으로 보관한다. 실패 시 false.
         bool LoadImage(string path);
 
-        // 이미지 위에서 지정한 영역을 템플릿으로 쓰기 위해 크롭해 둔다.
-        // ApplyTemplate 까지 미리보기 상태로 유지된다.
-        void SetTemplateRegion(int x, int y, int width, int height);
+        // 회전 사각형 ROI 를 소스에서 잘라 '회전 보정된'(축 정렬) 템플릿으로
+        // 만든다. 독농(don't care) 박스는 템플릿 좌표계(크롭 후)로 받는다.
+        // ApplyTemplate 까지 미리보기 상태로 유지된다. 성공 시 null.
+        string SetTemplateRotated(double left, double top, double width, double height,
+                                  double angleDegrees, uint[] dontCare);
+        // 방금 만든 회전 보정 템플릿 미리보기(독농 박스를 그릴 기준 화면).
+        BitmapSource TemplatePreview { get; }
         bool HasPendingTemplate { get; }
 
         // 템플릿을 등록한다(특징 추출 + 회전 캐시). 실패 시 메시지를 돌려준다.

@@ -13,6 +13,16 @@ namespace VisionForgeDemo.Services
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
+        public string[] OpenImageFiles()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif|모든 파일|*.*",
+                Multiselect = true,
+            };
+            return dialog.ShowDialog() == true ? dialog.FileNames : null;
+        }
+
         public string OpenTemplateFile()
         {
             var dialog = new OpenFileDialog
