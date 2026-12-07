@@ -28,6 +28,8 @@ namespace VisionForgeDemo.ViewModels
         private uint _maxMatches;
         private uint _nmsRadius;
         private double _nmsAngleDegrees;
+        private bool _positionNms;
+        private uint _positionNmsRadius;
 
         private string _templateInfo = "등록된 템플릿 없음";
         private string _statusText = "옵션을 수정하고 [적용]을 누르세요";
@@ -74,6 +76,8 @@ namespace VisionForgeDemo.ViewModels
                     MaxMatches = MaxMatches,
                     NmsRadius = NmsRadius,
                     NmsAngleDegrees = NmsAngleDegrees,
+                    PositionNms = PositionNms,
+                    PositionNmsRadius = PositionNmsRadius,
                 };
                 // 네이티브 validate_options 가 막는다. 성공하면 서비스가 상태를 바꾼다.
                 StatusText = _matcher.ApplyOptions(next) ?? "옵션 적용됨 — 다음 검출부터 사용";
@@ -128,6 +132,8 @@ namespace VisionForgeDemo.ViewModels
         public uint MaxMatches { get => _maxMatches; set => SetProperty(ref _maxMatches, value); }
         public uint NmsRadius { get => _nmsRadius; set => SetProperty(ref _nmsRadius, value); }
         public double NmsAngleDegrees { get => _nmsAngleDegrees; set => SetProperty(ref _nmsAngleDegrees, value); }
+        public bool PositionNms { get => _positionNms; set => SetProperty(ref _positionNms, value); }
+        public uint PositionNmsRadius { get => _positionNmsRadius; set => SetProperty(ref _positionNmsRadius, value); }
 
         public string TemplateInfo
         {
@@ -160,6 +166,8 @@ namespace VisionForgeDemo.ViewModels
             MaxMatches = options.MaxMatches;
             NmsRadius = options.NmsRadius;
             NmsAngleDegrees = options.NmsAngleDegrees;
+            PositionNms = options.PositionNms;
+            PositionNmsRadius = options.PositionNmsRadius;
 
             TemplateInfo = _matcher.HasTemplate
                 ? "등록됨 — 레벨 " + options.PyramidLevels + ", 후보 " + options.CandidateCount +

@@ -40,7 +40,10 @@ namespace VisionForgeDemo.Services
                 CandidateCount = 64,
                 RefineAngleSteps = 2,
                 AngleScanStep = 4,
-                MaxMatches = 64,
+                                    MaxMatches = 64,
+                    // 위치 NMS: 같은 위치 중복(0°/180° 중첩 박스)을 각도 무관 제거.
+                    PositionNms = true,
+                    PositionNmsRadius = 32,
                 NmsAngleDegrees = 30.0,
                 RefinePositionRadius = 1,
             };

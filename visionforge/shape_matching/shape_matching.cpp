@@ -303,6 +303,7 @@ void validate_options(const shape_match_options& value)
         || value.edge_count_threshold > 1000000
         || value.max_matches == 0 || value.max_matches > 256
         || value.nms_radius > 4096
+        || value.position_nms_radius > 4096
         || value.search_step == 0 || value.search_step > 64
         || value.search_step / 2 > value.refine_position_radius
         || value.angle_scan_step == 0 || value.angle_scan_step > 64
@@ -324,6 +325,8 @@ void validate_options(const shape_match_options& value)
     {
         throw std::invalid_argument("Invalid shape matching options");
     }
+    if (value.position_nms && value.position_nms_radius == 0)
+        throw std::invalid_argument("Position NMS needs a radius above 0");
     const double steps = (value.rotation_max_degrees - value.rotation_min_degrees)
                        / value.rotation_step_degrees;
     if (!std::isfinite(steps) || steps > 4094.0)
@@ -1372,7 +1375,7 @@ void shape_matcher::clear_template() noexcept
 namespace
 {
 constexpr std::uint8_t matcher_magic[8] = {'V', 'F', 'S', 'M', 'A', 'T', 'C', 'H'};
-constexpr std::uint32_t matcher_version = 1;
+constexpr std::uint32_t matcher_version = 2;
 // Bounds a corrupt file can claim before we would reserve for it. Real counts
 // are far below these: pyramid_levels <= 16, features <= 4096, angles <= 4095.
 constexpr std::uint32_t max_serialised_levels = 16;
@@ -1476,9 +1479,14 @@ void write_options(std::vector<std::uint8_t>& out, const shape_match_options& va
     put_u64(out, static_cast<std::uint64_t>(value.search_step));
     put_u64(out, static_cast<std::uint64_t>(value.angle_scan_step));
     put_u64(out, static_cast<std::uint64_t>(value.parallel_threads));
+    // v2 부터: 위치 NMS 두 필드와 max_matches. v1 파일은 읽을 때 생략된다
+    // (v1 은 max_matches 를 아예 안 써서 재로드마다 기본값 8로 복귀했다).
+    put_u8(out, value.position_nms ? 1u : 0u);
+    put_u64(out, static_cast<std::uint64_t>(value.position_nms_radius));
+    put_u64(out, static_cast<std::uint64_t>(value.max_matches));
 }
 
-shape_match_options read_options(bin_reader& reader)
+shape_match_options read_options(bin_reader& reader, std::uint32_t version)
 {
     shape_match_options value;
     const auto pyramid_levels = reader.u64();
@@ -1509,6 +1517,13 @@ shape_match_options read_options(bin_reader& reader)
     value.parallel_threads = reader.size - reader.pos >= 8
                            ? static_cast<std::size_t>(reader.u64())
                            : 0;
+    // v1 파일은 여기서 끝난다(다음 바이트는 모델). v2 에서만 읽는다.
+    if (version >= 2)
+    {
+        value.position_nms = reader.u8() != 0;
+        value.position_nms_radius = static_cast<std::size_t>(reader.u64());
+        value.max_matches = static_cast<std::size_t>(reader.u64());
+    }
     return value;
 }
 
@@ -1611,10 +1626,12 @@ void shape_matcher::load(const std::string& path)
     reader.bytes(magic, sizeof magic);
     if (std::memcmp(magic, matcher_magic, sizeof magic) != 0)
         throw std::runtime_error("'" + path + "' is not a VisionForge matcher file");
-    if (const auto version = reader.u32(); version != matcher_version)
+    const auto version = reader.u32();
+    // v1 은 v2 이전의 저장본: 새 필드가 없어 기본값으로 읽힌다.
+    if (version < 1 || version > matcher_version)
         throw std::runtime_error("Unsupported matcher file version " + std::to_string(version));
 
-    const auto settings = read_options(reader);
+    const auto settings = read_options(reader, version);
 
     std::vector<model_level> model;
     const auto level_count = checked_count(reader.u32(), max_serialised_levels, "level count");
@@ -1841,7 +1858,17 @@ std::vector<shape_match_result> shape_matcher::match(const image& source) const
         bool duplicate = false;
         for (const auto& kept : results)
         {
-            if (std::hypot(kept.x - candidate.x, kept.y - candidate.y) > radius)
+            const double distance = std::hypot(kept.x - candidate.x, kept.y - candidate.y);
+            // Position-only pass: this close to a better result is the same
+            // object, whatever the angle says. Compare against its own radius,
+            // independent of the angle-aware nms_radius below.
+            if (settings.position_nms
+                && distance <= static_cast<double>(settings.position_nms_radius))
+            {
+                duplicate = true;
+                break;
+            }
+            if (distance > radius)
                 continue;
             // Angles wrap: 175 and -175 are 10 degrees apart, not 350.
             const double apart = std::abs(kept.angle_degrees - degrees);

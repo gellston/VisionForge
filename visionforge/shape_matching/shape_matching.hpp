@@ -54,6 +54,15 @@ struct shape_match_options
     // object, so only the angle decides that.
     std::size_t nms_radius = 0;
     double nms_angle_degrees = 30.0;
+    // Position-only suppression over the kept results: a candidate whose centre
+    // is within position_nms_radius of an already-kept, higher-scored result is
+    // dropped no matter how far apart their angles are. The angle window above
+    // deliberately keeps same-spot/different-rotation pairs, but a
+    // near-symmetric template matched at 0° and 180° then draws two identical
+    // boxes on one object, which reads as a duplicate. Position gets the final
+    // word only when this is on; radius is its own threshold, in pixels.
+    bool position_nms = false;
+    std::size_t position_nms_radius = 32;
     // Slide the coarsest scan across the map every N pixels instead of every
     // pixel. Positions drop by about step^2, which is the single biggest lever
     // on full_search cost. A match sitting between two grid points is only

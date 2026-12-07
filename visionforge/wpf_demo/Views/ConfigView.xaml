@@ -36,13 +36,13 @@
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="86"/>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <!-- 6개(0~5)만 있으면 Grid.Row="6" 인 StatusText 가 정의된 행이
-                         없어 5행/그룹박스 테두리 위에 덮어 그려졌다. 7번째 행이 필요. -->
+                    <!-- 8행(0~7): 0~4 옵션, 5 위치 NMS, 6 버튼, 7 상태. StatusText 는
+                         정의된 행이 있어야 본문 위에 덮어 그리지 않는다. -->
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="피라미드 레벨" VerticalAlignment="Center" Margin="0,0,6,6"/>
@@ -81,11 +81,19 @@
                     <TextBlock Grid.Row="4" Grid.Column="4" Text="NMS 각도" VerticalAlignment="Center" Margin="0,0,6,6"/>
                     <TextBox   Grid.Row="4" Grid.Column="5" Text="{Binding NmsAngleDegrees, UpdateSourceTrigger=PropertyChanged}"/>
 
-                    <Button Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="6"
+                    <CheckBox  Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
+                               Content="위치 NMS (중복 위치 제거)"
+                               IsChecked="{Binding PositionNms}" VerticalAlignment="Center"
+                               Margin="0,0,0,6"
+                               ToolTip="이미 검출된 결과와 겹치는 위치의 중복 검출을 각도와 무관하게 제거합니다 (예: 한 객체에 겹쳐 그려지는 0°/180° 박스)"/>
+                    <TextBlock Grid.Row="5" Grid.Column="2" Text="위치 반경(px)" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox   Grid.Row="5" Grid.Column="3" Text="{Binding PositionNmsRadius, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,16,6"/>
+
+                    <Button Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="6"
                             Content="옵션 적용 (다음 검출부터 사용)"
                             Command="{Binding ApplyOptionsCommand}"
                             Padding="12,5" Margin="0,8,0,6" HorizontalAlignment="Left"/>
-                    <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="6"
+                    <TextBlock Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="6"
                                Text="{Binding StatusText}" TextWrapping="Wrap"
                                Foreground="#FFDADADA"/>
                 </Grid>

@@ -21,6 +21,30 @@
 #include <exception>
 #include <msclr/marshal_cppstd.h>
 #include <stdexcept>
+#include <string>
+#include <windows.h>
+#include <vcclr.h>
+
+// marshal_as<String^, std::string> 는 UTF-8 을 돌려주는데 네이티브 는
+// std::ifstream(ANSI/ACP 경로) 로 파일을 연다. 두 값이 어긋나 한글 사용자
+// 홈(C:/Users/구봉회/...)에서는 Save/Load 가 파일을 못 열었다. ACP 로 변환해
+// 넘기면 시스템 코드페이지(한글 윈도우=CP949)와 ifstream 이 같은 바이트를 본다.
+static std::string to_ansi_path(System::String^ path)
+{
+    if (path == nullptr)
+        throw gcnew System::ArgumentNullException("path");
+    pin_ptr<const wchar_t> chars = PtrToStringChars(path);
+    const int length = static_cast<int>(wcslen(chars));
+    if (length == 0)
+        return {};
+    const int bytes = ::WideCharToMultiByte(CP_ACP, 0, chars, length,
+                                             nullptr, 0, nullptr, nullptr);
+    if (bytes <= 0)
+        throw gcnew System::IO::IOException("Cannot convert the path encoding");
+    std::string out(static_cast<std::size_t>(bytes), '\0');
+    ::WideCharToMultiByte(CP_ACP, 0, chars, length, &out[0], bytes, nullptr, nullptr);
+    return out;
+}
 
 namespace VisionForge
 {
@@ -129,6 +153,8 @@ namespace VisionForge
         property unsigned MaxMatches;
         property unsigned NmsRadius;
         property double NmsAngleDegrees;
+        property bool PositionNms;
+        property unsigned PositionNmsRadius;
         property unsigned SearchStep;
         property unsigned AngleScanStep;
         property unsigned ParallelThreads;
@@ -178,6 +204,8 @@ namespace VisionForge
             target.search_step = source->SearchStep;
             target.angle_scan_step = source->AngleScanStep;
             target.parallel_threads = source->ParallelThreads;
+            target.position_nms = source->PositionNms;
+            target.position_nms_radius = source->PositionNmsRadius;
             return target;
         }
 
@@ -202,6 +230,8 @@ namespace VisionForge
             result->SearchStep = static_cast<unsigned>(source.search_step);
             result->AngleScanStep = static_cast<unsigned>(source.angle_scan_step);
             result->ParallelThreads = static_cast<unsigned>(source.parallel_threads);
+            result->PositionNms = source.position_nms;
+            result->PositionNmsRadius = static_cast<unsigned>(source.position_nms_radius);
             return result;
         }
 
@@ -391,7 +421,7 @@ namespace VisionForge
         void Save(System::String^ path)
         {
             visionforge::v1::shape_matcher* matcher = alive();
-            const std::string native_path = msclr::interop::marshal_as<std::string>(path);
+            const std::string native_path = to_ansi_path(path);
             try
             {
                 matcher->save(native_path);
@@ -414,7 +444,7 @@ namespace VisionForge
         void Load(System::String^ path)
         {
             visionforge::v1::shape_matcher* matcher = alive();
-            const std::string native_path = msclr::interop::marshal_as<std::string>(path);
+            const std::string native_path = to_ansi_path(path);
             try
             {
                 matcher->load(native_path);
