@@ -373,6 +373,60 @@ namespace VisionForgeTests
             }
         }
 
+        private static void TestChamfer()
+        {
+            Console.WriteLine("== chamfer ==");
+            using var model = Pattern();
+            using var matcher = new ChamferMatcher();
+            matcher.SetTemplate(model);
+            Require(matcher.HasTemplate, "챔퍼 SetTemplate 후 HasTemplate");
+
+            var options = matcher.Options;
+            Require(Math.Abs(options.MaximumDistance - 4.0) < 1e-9, "챔퍼 기본 옵션 반영");
+            Require(options.MaximumPoints == 1024, "챔퍼 기본 옵션 최대 점 수");
+
+            using (var scene = Scene(model, 40.0, 30.0, 0.0))
+            {
+                var matches = matcher.Match(scene);
+                Require(matches.Length >= 1, "챔퍼 0° 검출 " + matches.Length + "건");
+                if (matches.Length >= 1)
+                {
+                    Require(Math.Abs(matches[0].X - 40.0) <= 2.0
+                         && Math.Abs(matches[0].Y - 30.0) <= 2.0, "챔퍼 위치 오차 2px 이내");
+                    Require(matches[0].Score >= 0.7, "챔퍼 점수 0.7 이상");
+                    Console.WriteLine("chamfer: (" + matches[0].X + "," + matches[0].Y
+                        + ") angle=" + matches[0].AngleDegrees
+                        + " score=" + matches[0].Score.ToString("F4"));
+                }
+            }
+
+            using (var scene = Scene(model, 60.0, 50.0, 30.0))
+            {
+                var matches = matcher.Match(scene);
+                Require(matches.Length >= 1, "챔퍼 30° 검출");
+                if (matches.Length >= 1)
+                    Require(Math.Abs(matches[0].AngleDegrees - 30.0)
+                                <= options.RotationStepDegrees + 1e-9, "챔퍼 각도 30°");
+            }
+
+            using (var blank = new Image(64, 64, 1))
+                Require(matcher.Match(blank).Length == 0, "챔퍼 엣지 없는 영상은 빈 결과");
+
+            try
+            {
+                matcher.Match(null);
+                Require(false, "챔퍼 널 인자는 예외");
+            }
+            catch (ArgumentNullException)
+            {
+                Require(true, "챔퍼 널 인자 ArgumentNull 예외");
+            }
+
+            matcher.ClearTemplate();
+            Require(!matcher.HasTemplate, "챔퍼 ClearTemplate");
+            Console.WriteLine("chamfer: 완료");
+        }
+
         private static int Main()
         {
             Console.WriteLine("C# wrapper tests");
@@ -383,6 +437,7 @@ namespace VisionForgeTests
                 TestExceptions();
                 TestMatching();
                 TestSerialisation();
+                TestChamfer();
             }
             catch (Exception error)
             {

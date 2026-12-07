@@ -318,6 +318,94 @@ auto matches = restored.match(source);  // set_template() 없이 바로 동작 (
 // 파일 크기 예: 3레벨 · 72각도 · 특징 최대 512 → 약 184 KB
 ```
 
+## chamfer_matcher (shape_matching)
+
+헤더: [`visionforge/shape_matching/chamfer_matching.hpp`](visionforge/shape_matching/chamfer_matching.hpp)
+
+같은 `shape_matching` 대분류의 **거리변환(distance transform)** 구현입니다. 템플릿을
+**엣지(윤곽) 점 집합**으로 등록하고, 원본을 `visionforge::utils::distance_image`(정확한 유클리드
+거리변환, O(높이×너비))로 바꾼 뒤, "회전시킨 템플릿 점들이 소스 엣지에서 평균 몇 px
+떨어져 있는가"로 점수를 매깁니다.
+
+`gradient_matcher`와 같은 `shape_matching.dll` 안에 들어 있습니다(네임스페이스
+`visionforge::v1::shape_matching`, 같은 프로젝트). 포함·연결·배포 방법은 gradient 절과 같습니다.
+
+### 점수
+
+```
+score = 1 − (템플릿 점들의 평균 거리 / maximum_distance)      // 0..1, 1이 완벽 일치
+```
+
+`maximum_distance`(기본 4px) 안에서만 구분하므로 결과 표·`minimum_score`·NMS·`max_matches`가
+gradient 매칭과 **똑같은 규칙**으로 동작합니다. 소스에 엣지가 하나도 없으면 빈 결과입니다.
+
+### 예제
+
+```cpp
+#include "chamfer_matching.hpp"
+
+namespace sm = visionforge::v1::shape_matching;
+
+std::vector<sm::chamfer_match_result> find_chamfer(
+    const visionforge::v1::image& template_image,
+    const visionforge::v1::image& source)
+{
+    sm::chamfer_match_options options;
+    options.maximum_distance = 4.0;        // 이 평균 거리에서 점수 0
+    options.rotation_min_degrees = -30.0; // 회전이 없으면 범위를 줄여 속도 확보
+    options.rotation_max_degrees = 30.0;
+
+    sm::chamfer_matcher matcher(options);
+    matcher.set_template(template_image); // 엣지 점 + 각도 캐시 계산
+    return matcher.match(source);
+}
+```
+
+### 옵션
+
+| `chamfer_match_options` | 기본값 | 설명 |
+| --- | --- | --- |
+| `pyramid_levels` | `3` | 거리장 탐색 피라미드 레벨 수. 1~16. 1이면 원본 거리장 전 탐색 |
+| `rotation_min_degrees` / `rotation_max_degrees` / `rotation_step_degrees` | `-180` / `180` / `5.0` | 회전 후보. 규칙은 gradient와 동일(양 끝 포함·중복 제거) |
+| `minimum_score` | `0.7` | 통과 점수. 0 초과, 1 이하 |
+| `maximum_distance` | `4.0` | 정규화 한계(px). 평균 거리가 이 값이면 점수 0 |
+| `edge_threshold` | `0.0` | 이진화 임계값. 0=Otsu 자동, 1~255 고정 |
+| `maximum_points` | `1024` | 템플릿 엣지 점 상한(균등 디시메이션). 점=연산량, 속도의 핵심 |
+| `scan_points` | `128` | 코스 탐색 시 쓰는 점 수. 최종 점수는 전체 점으로 |
+| `search_step` | `1` | 코스 스캔 간격(px). 제곱으로 위치 수 감소. refine 반경이 간격의 절반 이상이어야 함 |
+| `angle_scan_step` | `1` | 코스 각도 간격. `refine_angle_steps`가 절반 이상이어야 함 |
+| `candidate_count` | `32` | 리파인으로 넘길 코스 후보 수 |
+| `refine_position_radius` / `refine_angle_steps` | `2` / `1` | 레벨마다 후보 주변 재탐색 창(px / 각도 스텝 수) |
+| `max_matches` | `8` | 최대 반환 개수, 점수 내림차순 |
+| `nms_radius` / `nms_angle_degrees` | `0` / `30.0` | 중복 억제. 0이면 템플릿 대각선의 절반. 규칙은 gradient와 동일 |
+| `position_nms` / `position_nms_radius` | `false` / `32` | 위치만 보는 추가 억제(각도 무시). gradient와 동일 |
+
+내부 동작: 소스 엣지 추출 → 거리장 1회 계산 → 레벨마다 거리장 2×축소(min-pool) → 가장 저해상도에서
+스트립·각도 스텝 스캔 → 후보를 원해상도까지 좁혀가며 ±위치/±각도 리파인 → 원해상도 전체 점으로 최종 점수
+→ `minimum_score` 통과 → NMS → `max_matches` 상한.
+
+### 입력과 결과
+
+- 입력은 gradient와 같은 조건: 3×3 이상, 1·3·4채널(3·4채널은 앞 세 채널 평균).
+- 템플릿은 윤곽(전경/배경 경계) 픽셀이 **최소 4개** 필요합니다. 적으면
+  `std::invalid_argument` — `edge_threshold`를 낮추거나 윤곽이 또렷한 템플릿을 쓰세요.
+- 엣지 추출은 전경(밝은 영역) 기준입니다 — 전경/배경이 명확한 템플릿을 등록하세요.
+- `chamfer_match_result`는 `gradient_match_result`와 필드 구성이 같습니다
+  (`found`, `x`, `y`, `angle_degrees`, `score`, 네 모서리).
+- 회전된 템플릿 점들이 원본 영상 밖으로 나가면 그 후보는 점수 0입니다.
+
+### gradient 매칭과의 차이
+
+| | `gradient_matcher` | `chamfer_matcher` |
+| --- | --- | --- |
+| 대조 대상 | 방향별 그래디언트 값 | 엣지까지의 거리장 |
+| 강점 | 텍스처·그래디언트가 살아있는 구조 | 조명 변화, 노이즈, 윤곽만 남는 장면 |
+| 템플릿 | 그래디언트 히스토그램(무시영역 지원) | 엣지 점(무시영역 없음) |
+| 템플릿 저장/불러오기 | `save`/`load` (`.vfm`) | 아직 없음 |
+| 병렬 처리 | `parallel_threads` | 단일 스레드 |
+
+`test_chamfer()`(네이티브)와 `TestChamfer()`(C#)가 위치·회전·빈 영상·예외 번역을 검증합니다.
+
 ## 테스트 이미지
 
 `visionforge/test_images/`에 실제 산업 검사 영상이 들어 있습니다. 다중 검출,

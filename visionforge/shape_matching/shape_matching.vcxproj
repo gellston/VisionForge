@@ -69,9 +69,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="chamfer_matching.cpp" />
     <ClCompile Include="shape_matching.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="chamfer_matching.hpp" />
     <ClInclude Include="shape_matching.hpp" />
     <ClInclude Include="shape_matching_export.hpp" />
   </ItemGroup>

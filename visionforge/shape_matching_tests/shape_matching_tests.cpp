@@ -1,4 +1,5 @@
 ﻿#include "shape_matching.hpp"
+#include "chamfer_matching.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -743,6 +744,58 @@ void test_border_object()
     }
 }
 
+void test_chamfer()
+{
+    const auto model = pattern();
+    chamfer_matcher matcher;
+    matcher.set_template(model);
+    require(matcher.has_template(), "Chamfer template must register");
+    require(!matcher.rotated_template_corners().empty(), "Chamfer rotation cache must exist");
+
+    // 0 degrees: position and score from the distance field.
+    {
+        const auto matches = matcher.match(scene(model, 40.0, 30.0, 0.0));
+        require(!matches.empty(), "Chamfer must find the pattern at 0 degrees");
+        require(std::hypot(matches[0].x - 40.0, matches[0].y - 30.0) <= 2.0,
+                "Chamfer position is off at 0 degrees");
+        require(matches[0].score >= 0.7 && matches[0].score <= 1.0,
+                "Chamfer score out of range");
+        std::cout << "chamfer 0deg: center=" << matches[0].x << ',' << matches[0].y
+                  << " score=" << matches[0].score << '\n';
+    }
+
+    // Rotated placement: the rotation cache and angle search must agree with
+    // the scene's clockwise-positive convention.
+    {
+        const auto matches = matcher.match(scene(model, 60.0, 50.0, 30.0));
+        require(!matches.empty(), "Chamfer must find the rotated pattern");
+        require(std::hypot(matches[0].x - 60.0, matches[0].y - 50.0) <= 2.0,
+                "Chamfer position is off for the rotated pattern");
+        require(std::abs(matches[0].angle_degrees - 30.0)
+                    <= matcher.options().rotation_step_degrees + 1e-9,
+                "Chamfer angle is off for the rotated pattern");
+        std::cout << "chamfer 30deg: center=" << matches[0].x << ',' << matches[0].y
+                  << " angle=" << matches[0].angle_degrees
+                  << " score=" << matches[0].score << '\n';
+    }
+
+    // A source with no edges has nothing to measure against.
+    image blank(64, 64, 1);
+    require(matcher.match(blank).empty(), "Chamfer must return nothing on an edgeless source");
+
+    // No template is a logic error, invalid options fail at construction.
+    require_throws<std::logic_error>([&] {
+        chamfer_matcher empty;
+        (void)empty.match(scene(model, 10.0, 10.0, 0.0));
+    });
+    require_throws<std::invalid_argument>([&] {
+        chamfer_match_options bad;
+        bad.minimum_score = 0.0;
+        chamfer_matcher invalid(bad);
+    });
+    std::cout << "chamfer: all checks passed\n";
+}
+
 int main()
 {
 #ifdef _MSC_VER
@@ -767,6 +820,7 @@ int main()
           test_multi_object();
           test_serialisation();
           test_validation();
+          test_chamfer();
     }
     catch (const std::exception& error)
     {
