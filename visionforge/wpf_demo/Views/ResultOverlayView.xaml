@@ -1,0 +1,45 @@
+<ItemsControl x:Class="VisionForgeDemo.Views.ResultOverlayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:VisionForgeDemo.Models"
+             IsHitTestVisible="False">
+    <!-- 검출 결과 전용 오버레이 뷰.
+         아이템 템플릿의 루트가 Canvas 이어야 Canvas.Left/Top 이 먹힌다
+         (Grid 가 라면 무시되어 중심/라벨이 좌상단에 뭉친다 — 실제로 그랬다).
+         코너는 Path 만이 아니라 네 개의 점을 직접 찍어 시각화한다. -->
+    <!-- 루트가 ItemsControl 이라 ItemsSource 는 바깥 DetectionView 에서 준다. -->
+    <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemContainerStyle>
+            <Style TargetType="ContentPresenter">
+                <Setter Property="Canvas.Left" Value="0"/>
+                <Setter Property="Canvas.Top" Value="0"/>
+            </Style>
+        </ItemsControl.ItemContainerStyle>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type models:MatchResultRow}">
+                <Canvas>
+                    <!-- 회전 반영 쿼드 -->
+                    <Path Data="{Binding Geometry}" Stroke="#FFE03030" StrokeThickness="2"
+                          SnapsToDevicePixels="True"/>
+                    <!-- 코너 직접 시각화: 네 모서리 마커 -->
+                    <Ellipse Canvas.Left="{Binding TlX}" Canvas.Top="{Binding TlY}"
+                             Width="6" Height="6" Fill="#FFFFD000" Stroke="#FF404040" StrokeThickness="1"/>
+                    <Ellipse Canvas.Left="{Binding TrX}" Canvas.Top="{Binding TrY}"
+                             Width="6" Height="6" Fill="#FFFFD000" Stroke="#FF404040" StrokeThickness="1"/>
+                    <Ellipse Canvas.Left="{Binding BrX}" Canvas.Top="{Binding BrY}"
+                             Width="6" Height="6" Fill="#FFFFD000" Stroke="#FF404040" StrokeThickness="1"/>
+                    <Ellipse Canvas.Left="{Binding BlX}" Canvas.Top="{Binding BlY}"
+                             Width="6" Height="6" Fill="#FFFFD000" Stroke="#FF404040" StrokeThickness="1"/>
+                    <!-- 중심 -->
+                    <Ellipse Canvas.Left="{Binding CenterX}" Canvas.Top="{Binding CenterY}"
+                             Width="7" Height="7" Fill="#FFD00000" Stroke="Black" StrokeThickness="1"/>
+                    <!-- 점수 -->
+                    <TextBlock Text="{Binding Score}" FontSize="11" Foreground="White"
+                               Padding="3,1,3,1" Background="#C0000000"
+                               Canvas.Left="{Binding LabelX}" Canvas.Top="{Binding LabelY}"/>
+                </Canvas>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+</ItemsControl>

@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>csharp_tests</AssemblyName>
+    <RootNamespace>VisionForgeTests</RootNamespace>
+    <!-- 솔루션의 x64/x86 구성에 맞춘다. 네이티브 산출물 경로가 Platform 에 따라 다르다. -->
+    <Platforms>x64;x86</Platforms>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+  </PropertyGroup>
+
+  <!-- C++/CLI 래퍼 어셈블리가 놓이는 네이티브 산출 폴더.
+       C++ 프로젝트의 기본 OutDir 과 동일해야 한다: x64 는 x64/$(Configuration)/,
+       x86 은 $(Configuration)/ (솔루션 단위 빌드에서 $(SolutionDir) 이 정의된다). -->
+  <PropertyGroup>
+    <NativeOutDir Condition="'$(Platform)'=='x64'">$(SolutionDir)x64\$(Configuration)\</NativeOutDir>
+    <NativeOutDir Condition="'$(Platform)'!='x64'">$(SolutionDir)$(Configuration)\</NativeOutDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="image_cli">
+      <HintPath>$(NativeOutDir)image_cli.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="shape_matching_cli">
+      <HintPath>$(NativeOutDir)shape_matching_cli.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- 실행에 필요한 네이티브/호스팅 DLL 을 출력으로 복사한다.
+       Ijwhost.dll 이 없으면 image_cli.dll 을 FileNotFound 로 보고해
+       복사 문제로 오인하게 된다.
+       Always 로 두어야 한다: Ijwhost.dll 은 x86/x64 가 같은 이름이라
+       PreserveNewest 면 아키텍처가 섞인 채 남고, 그대로는 로더가 조용히
+       죽어 출력 한 글자 없이 exit 1 이 된다. -->
+  <ItemGroup>
+    <None Include="$(NativeOutDir)image.dll" CopyToOutputDirectory="Always" />
+    <None Include="$(NativeOutDir)shape_matching.dll" CopyToOutputDirectory="Always" />
+    <None Include="$(NativeOutDir)Ijwhost.dll" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,191 @@
+<Window x:Class="VisionForgeDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:prism="http://prismlibrary.com/"
+        xmlns:vm="clr-namespace:VisionForgeDemo.ViewModels"
+        prism:ViewModelLocator.AutoWireViewModel="True"
+        Title="{Binding Title}" Width="1180" Height="800"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Vf.Editor}" Foreground="#FFFFFFFF">
+    <Window.Resources>
+        <!-- 접혔을 때는 세로 탭, 펼쳤을 때는 가로 한 줄로 표시하는 메뉴 항목 글자. -->
+        <Style x:Key="MenuButtonText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#FFCCCCCC"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="12,0,12,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMenuExpanded, RelativeSource={RelativeSource AncestorType=Window}}"
+                             Value="False">
+                    <Setter Property="LayoutTransform">
+                        <Setter.Value>
+                            <RotateTransform Angle="-90"/>
+                        </Setter.Value>
+                    </Setter>
+                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                    <Setter Property="Margin" Value="0,14,0,14"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 메뉴 항목 버튼: 선택된 항목은 강조 바와 밝은 배경을 받는다. -->
+        <Style x:Key="MenuButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#FFCCCCCC"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="{Binding Name}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <Grid>
+                                <Border x:Name="SelectedBar" Width="3" HorizontalAlignment="Left"
+                                        Background="#FF007ACC" Visibility="Collapsed"/>
+                                <ContentPresenter/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Vf.Hover}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Vf.Select}"/>
+                                <Setter TargetName="SelectedBar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="#FFFFFFFF"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Vf.Shell}" BorderBrush="{StaticResource Vf.Line}"
+                BorderThickness="0,0,0,1" Padding="10,6">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14"
+                           VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="#FFDADADA"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Vf.Shell}" BorderBrush="{StaticResource Vf.Line}"
+                BorderThickness="0,1,0,0" Padding="8,4">
+            <TextBlock Text="{Binding SummaryText}"/>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 좌측 감지 알고리즘 메뉴. 접히면 항목들이 세로 탭으로 남는다. -->
+            <Border Grid.Column="0" Background="{StaticResource Vf.Panel}" BorderBrush="{StaticResource Vf.Line}"
+                    BorderThickness="0,0,1,0" Padding="0,4,0,4">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="160"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsMenuExpanded}" Value="False">
+                                <Setter Property="Width" Value="44"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <Button Command="{Binding ToggleMenuCommand}"
+                            ToolTip="알고리즘 메뉴 접기/펼치기"
+                            Background="Transparent" Foreground="#FFDADADA"
+                            BorderThickness="0" Height="30" FontSize="14" Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Content" Value="«"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMenuExpanded}" Value="False">
+                                        <Setter Property="Content" Value="»"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <TextBlock Text="감지 알고리즘" Foreground="#FFB3B3B3" FontSize="11"
+                               Margin="12,8,12,4">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMenuExpanded}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <ItemsControl ItemsSource="{Binding Algorithms}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource MenuButton}"
+                                        Command="{Binding DataContext.SelectAlgorithmCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource MenuButtonText}"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- 오른쪽 전체 뷰: 선택된 알고리즘에 따라 바뀐다.
+                 새 알고리즘은 MainViewModel.Algorithms 에 항목을 더하고,
+                 여기에 그 뷰와 전환 조건을 연결하면 된다. -->
+            <Grid Grid.Column="1">
+                <!-- 인라인 Style은 암묵 스타일을 완전히 대체한다: BasedOn 으로
+                     App.xaml 의 TabControl 스타일(배경=#1B1B1B 등)을 물려받지 않으면
+                     배경이 WPF 기본 밝은색으로 되돌아와 뷰 틈이 흰 띠로 남는다. -->
+                <TabControl>
+                    <TabControl.Style>
+                        <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsShapeMatchingSelected}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TabControl.Style>
+                    <TabItem Header="검출">
+                        <ContentControl prism:RegionManager.RegionName="DetectionRegion"/>
+                    </TabItem>
+                    <TabItem Header="설정">
+                        <ContentControl prism:RegionManager.RegionName="ConfigRegion"/>
+                    </TabItem>
+                </TabControl>
+
+                <Border Background="{StaticResource Vf.Editor}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsShapeMatchingSelected}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="14" Foreground="#FF888888">
+                        <Run Text="{Binding SelectedAlgorithm.Name, Mode=OneWay}"/>
+                        <Run Text=" 뷰는 준비 중입니다"/>
+                    </TextBlock>
+                </Border>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

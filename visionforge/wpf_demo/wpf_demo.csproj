@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>wpf_demo</AssemblyName>
+    <RootNamespace>VisionForgeDemo</RootNamespace>
+    <Platforms>x64;x86</Platforms>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <NativeOutDir Condition="'$(Platform)'=='x64'">$(SolutionDir)x64\$(Configuration)\</NativeOutDir>
+    <NativeOutDir Condition="'$(Platform)'!='x64'">$(SolutionDir)$(Configuration)\</NativeOutDir>
+  </PropertyGroup>
+
+  <!-- Prism: MVVM 컨테이너와 Region 관리. Prism.Wpf 가 함께 들어온다. -->
+  <ItemGroup>
+    <PackageReference Include="Prism.Unity" Version="9.0.537" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="image_cli">
+      <HintPath>$(NativeOutDir)image_cli.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="shape_matching_cli">
+      <HintPath>$(NativeOutDir)shape_matching_cli.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Always 로 두어야 한다: Ijwhost.dll 은 x86/x64 가 같은 이름이라
+       PreserveNewest 면 아키텍처가 섞인 채 남고 로더가 조용히 죽는다. -->
+  <ItemGroup>
+    <None Include="$(NativeOutDir)image.dll" CopyToOutputDirectory="Always" />
+    <None Include="$(NativeOutDir)shape_matching.dll" CopyToOutputDirectory="Always" />
+    <None Include="$(NativeOutDir)Ijwhost.dll" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,104 @@
+<UserControl x:Class="VisionForgeDemo.Views.DetectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:VisionForgeDemo.Models"
+             xmlns:views="clr-namespace:VisionForgeDemo.Views">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="170"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="300"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= 좌: 파일 리스트 ================= -->
+        <!-- 여러 이미지를 한 번에 넣고 선택한 파일만 검출한다. 템플릿 설정은
+             설정 탭의 전용 뷰에서만 한다(검출 뷰에는 영역 지정 컨트롤이 없다). -->
+        <DockPanel Grid.Column="0" Margin="4,4,0,4">
+            <DockPanel DockPanel.Dock="Top" Margin="2,0,2,6">
+                <TextBlock DockPanel.Dock="Left" FontWeight="Bold" Text="이미지 목록"/>
+                <TextBlock DockPanel.Dock="Right" Foreground="#FFB3B3B3"
+                           Text="{Binding Files.Count}"/>
+            </DockPanel>
+            <Button DockPanel.Dock="Bottom" Content="이미지 열기 (다중)"
+                    Command="{Binding OpenImageCommand}" Padding="8,4" Margin="0,6,0,0"/>
+            <ListBox ItemsSource="{Binding Files}"
+                     SelectedItem="{Binding SelectedFile}"
+                     ItemContainerStyle="{StaticResource DarkItem}"
+                     DisplayMemberPath="Name" FontSize="12"/>
+        </DockPanel>
+
+        <!-- ================= 중앙: 이미지 뷰어 ================= -->
+        <DockPanel Grid.Column="1" Margin="4">
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Vf.Line}" BorderThickness="0,0,0,1"
+                    Padding="0,0,0,6" Margin="0,0,0,6">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="검출 실행" Command="{Binding RunMatchCommand}"
+                                Padding="14,4" FontWeight="Bold"/>
+                        <TextBlock VerticalAlignment="Center" Margin="10,0,0,0"
+                                   Foreground="#FFB3B3B3" FontSize="11"
+                                   Text="템플릿은 설정 탭에서 지정합니다"/>
+                    </StackPanel>
+                    <!-- 확대/축소: 맞춤(뷰포트에 꽉 차게), 1:1, 그리고 Ctrl+휠도 된다 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="−" Command="{Binding ZoomOutCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="+" Command="{Binding ZoomInCommand}"
+                                Padding="10,4" Margin="0,0,6,0"/>
+                        <Button Content="맞춤" Command="{Binding FitCommand}"
+                                Padding="8,4" Margin="0,0,6,0"/>
+                        <Button Content="1:1" Command="{Binding ZoomActualCommand}"
+                                Padding="8,4" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding Zoom, StringFormat={}{0:P0}}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Foreground="#FFDADADA"/>
+                    </StackPanel>
+                    <!-- HintText 는 이 뷰의 유일한 피드백 채널이다 — 바인딩이 없으면
+                         버튼이 눌러도 아무 반응이 없다. -->
+                    <TextBlock Text="{Binding HintText}" Margin="2,6,0,0"
+                               Foreground="#FFDADADA" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <Border BorderBrush="{StaticResource Vf.Line}" BorderThickness="1" Background="{StaticResource Vf.Editor}">
+                <!-- Ctrl+휠 = 커서 기준 확대축소(OnViewportWheel), 그 외 휠은 스크롤.
+                     SizeChanged 로 뷰포트 실측치를 VM 에 넘겨 맞춤 계산에 쓴다. -->
+                <ScrollViewer x:Name="Viewport"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto"
+                              PreviewMouseWheel="OnViewportWheel"
+                              SizeChanged="OnViewportSizeChanged">
+                    <!-- LayoutTransform 이 배율 — 이미지와 오버레이가 같은 배율로
+                         커지고, 마우스 좌표는 Image 기준이라 소스 픽셀 그대로다. -->
+                    <Grid LayoutTransform="{Binding ZoomTransform}"
+                          HorizontalAlignment="Left" VerticalAlignment="Top"
+                          Width="{Binding SourceWidth}" Height="{Binding SourceHeight}">
+
+                        <!-- 표시용 이미지. 픽셀 1:1 (DPI 96 정규화로 픽셀 = DIP) -->
+                        <Image x:Name="SourceImage" Source="{Binding SourceBitmap}" Stretch="None"/>
+
+                        <!-- 검출 결과 오버레이: 전용 뷰로 분리(코너 직접 드로잉).
+                             오버레이는 눈에만 보이고 마우스를 먹지 않는다. -->
+                        <views:ResultOverlayView ItemsSource="{Binding Results}"/>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+
+        <!-- ================= 우: 결과 목록 ================= -->
+        <DockPanel Grid.Column="2" Margin="4">
+            <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Margin="2,0,2,6" Text="검출 결과"/>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedSummary}"
+                       TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#FFB3B3B3"/>
+            <ListView ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="중심" Width="86" DisplayMemberBinding="{Binding Center}"/>
+                        <GridViewColumn Header="각도" Width="52" DisplayMemberBinding="{Binding Angle}"/>
+                        <GridViewColumn Header="점수" Width="62" DisplayMemberBinding="{Binding Score}"/>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </DockPanel>
+    </Grid>
+</UserControl>
