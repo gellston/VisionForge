@@ -23,6 +23,7 @@
                     Command="{Binding OpenImageCommand}" Padding="8,4" Margin="0,6,0,0"/>
             <ListBox ItemsSource="{Binding Files}"
                      SelectedItem="{Binding SelectedFile}"
+                     ItemContainerStyle="{StaticResource DarkItem}"
                      DisplayMemberPath="Name" FontSize="12"/>
         </DockPanel>
 

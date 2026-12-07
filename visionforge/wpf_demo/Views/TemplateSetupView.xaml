@@ -170,7 +170,7 @@
 
                 <TextBlock DockPanel.Dock="Bottom" Text="무시 영역 박스 목록"
                            FontWeight="SemiBold" Margin="0,6,0,2"/>
-                <ListBox ItemsSource="{Binding DontCare}"
+                <ListBox ItemContainerStyle="{StaticResource DarkItem}" ItemsSource="{Binding DontCare}"
                          SelectedItem="{Binding SelectedDontCare}"
                          DisplayMemberPath="Label" FontSize="11" Height="90"/>
             </DockPanel>

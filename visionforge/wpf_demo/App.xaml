@@ -101,7 +101,7 @@
         </Style>
 
         <!-- ===== 목록 항목 (ListBox / ListView 공통) ===== -->
-        <Style TargetType="{x:Type ListBoxItem}">
+        <Style x:Key="DarkItem" TargetType="{x:Type ListBoxItem}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource Vf.Text}"/>
             <Setter Property="Padding" Value="4,3"/>
@@ -125,8 +125,14 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="{x:Type ListViewItem}"
-               BasedOn="{StaticResource {x:Type ListBoxItem}}"/>
+        <!-- GridView 결과 행: ItemContainer 템플릿을 갈아끼우면 GridViewRowPresenter
+             (열 셀) 가 그려지지 않고 아이템 ToString() 만 나온다 — 템플릿은 건드리지
+             않고 글자/배경색만 준다. (실측: 템플릿 적용 시 행 = 타입 이름, 해제 시
+             284.5, 217.5 / 0.0° / 0.9264 정상 표시) -->
+        <Style TargetType="{x:Type ListViewItem}">
+            <Setter Property="Foreground" Value="{StaticResource Vf.Text}"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
 
         <Style TargetType="{x:Type ListBox}">
             <Setter Property="Background" Value="{StaticResource Vf.Panel}"/>
@@ -141,7 +147,11 @@
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
-        <!-- 결과 표 헤더 -->
+        <!-- 결과 표 헤더.
+             GridViewColumnHeader 는 행 헤더(RowHeader)까지 같은 타입이라 스타일이
+             그대로 적용된다. 행 헤더 콘텐츠는 "아이템 전체(ToString())"라 제 컨트롤
+             템플릿이 타입 이름을 그려버렸고, 그 상자가 열 영역을 덮어 셀 값이
+             안 보였다 — 표준 ListView 처럼 행 헤더는 숨긴다. -->
         <Style TargetType="{x:Type GridViewColumnHeader}">
             <Setter Property="Background" Value="{StaticResource Vf.Shell}"/>
             <Setter Property="Foreground" Value="{StaticResource Vf.Text}"/>
