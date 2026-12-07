@@ -60,6 +60,7 @@ namespace VisionForgeDemo.Views
                 if (source is ButtonBase ||
                     source is TextBoxBase ||
                     source is RangeBase ||
+                    source is System.Windows.Controls.TabItem ||
                     source is System.Windows.Controls.ListBox ||
                     source is System.Windows.Controls.ListView)
                     return true;
@@ -116,7 +117,12 @@ namespace VisionForgeDemo.Views
                 return;
             }
 
-            // 무장 해제: 좌클릭 드래그 = 뷰포트 이동
+            // 무장 해제: 좌클릭 드래그 = 뷰포트 이동 — 뷰포트(이미지) 안에서만.
+            // 툴바/안내문/라벨 클릭에 개입하면 커서가 십자로 바뀌어 고장처럼 보였다.
+            var vp = e.GetPosition(Viewport);
+            if (vp.X < 0 || vp.Y < 0 ||
+                vp.X > Viewport.ActualWidth || vp.Y > Viewport.ActualHeight)
+                return;
             CaptureMouse();
             _mode = Mode.Pan;
             _panStart = e.GetPosition(Viewport);

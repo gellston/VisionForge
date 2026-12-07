@@ -24,7 +24,11 @@ namespace VisionForgeDemo.Views
             AddHandler(MouseLeftButtonDownEvent,
                        new MouseButtonEventHandler(OnMouseDown), true);
             MouseMove += OnMouseMove;
-            MouseLeftButtonUp += OnMouseUp;
+            // UP 도 handledEventsToo: 캡처 중에 자식(Button/리스트/스크롤바)이 UP 을
+            // 먹으면 이벤트가 안 와 캡처가 영원히 남아 클릭이 전부 죽는다
+            // (TemplateSetupView 는 처음부터 이렇게 받았다).
+            AddHandler(MouseLeftButtonUpEvent,
+                       new MouseButtonEventHandler(OnMouseUp), true);
         }
 
         private ViewModels.DetectionViewModel ViewModel =>
@@ -40,6 +44,7 @@ namespace VisionForgeDemo.Views
                 if (source is ButtonBase ||
                     source is TextBoxBase ||
                     source is RangeBase ||
+                    source is System.Windows.Controls.TabItem ||
                     source is System.Windows.Controls.ListBox ||
                     source is System.Windows.Controls.ListView)
                     return true;
@@ -52,6 +57,12 @@ namespace VisionForgeDemo.Views
         {
             if (ViewModel == null ||
                 OverInteractive(e.OriginalSource as DependencyObject))
+                return;
+            // 패닝은 뷰포트(이미지) 안에서만 — 툴바/안내문/패널을 누르면 커서가
+            // 십자로 바뀌고 뷰가 움직여 "클릭이 고장 난 것"처럼 보였다.
+            var vp = e.GetPosition(Viewport);
+            if (vp.X < 0 || vp.Y < 0 ||
+                vp.X > Viewport.ActualWidth || vp.Y > Viewport.ActualHeight)
                 return;
             // 템플릿 영역 지정은 설정 탭 전용이므로 검출 뷰의 좌클릭 드래그는
             // 항상 뷰포트 이동(패닝)이다. 캡처해서 밖으로 나가도 계속 받는다.
