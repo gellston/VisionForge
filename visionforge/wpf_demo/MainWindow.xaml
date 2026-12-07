@@ -6,7 +6,7 @@
         prism:ViewModelLocator.AutoWireViewModel="True"
         Title="{Binding Title}" Width="1180" Height="800"
         WindowStartupLocation="CenterScreen"
-        Background="#FF1E1E1E" Foreground="#FFF1F1F1">
+        Background="{StaticResource Vf.Editor}" Foreground="#FFFFFFFF">
     <Window.Resources>
         <!-- 접혔을 때는 세로 탭, 펼쳤을 때는 가로 한 줄로 표시하는 메뉴 항목 글자. -->
         <Style x:Key="MenuButtonText" TargetType="TextBlock">
@@ -49,10 +49,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#FF3E3E42"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Vf.Hover}"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#FF094771"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Vf.Select}"/>
                                 <Setter TargetName="SelectedBar" Property="Visibility" Value="Visible"/>
                                 <Setter Property="Foreground" Value="#FFFFFFFF"/>
                             </DataTrigger>
@@ -64,17 +64,17 @@
     </Window.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#FF2D2D30" BorderBrush="#FF3F3F46"
+        <Border DockPanel.Dock="Top" Background="{StaticResource Vf.Shell}" BorderBrush="{StaticResource Vf.Line}"
                 BorderThickness="0,0,0,1" Padding="10,6">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14"
                            VerticalAlignment="Center" Margin="0,0,16,0"/>
-                <TextBlock Text="{Binding StatusText}" Foreground="#FFCCCCCC"
+                <TextBlock Text="{Binding StatusText}" Foreground="#FFDADADA"
                            VerticalAlignment="Center"/>
             </StackPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="#FF2D2D30" BorderBrush="#FF3F3F46"
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Vf.Shell}" BorderBrush="{StaticResource Vf.Line}"
                 BorderThickness="0,1,0,0" Padding="8,4">
             <TextBlock Text="{Binding SummaryText}"/>
         </Border>
@@ -86,7 +86,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- 좌측 감지 알고리즘 메뉴. 접히면 항목들이 세로 탭으로 남는다. -->
-            <Border Grid.Column="0" Background="#FF252526" BorderBrush="#FF3F3F46"
+            <Border Grid.Column="0" Background="{StaticResource Vf.Panel}" BorderBrush="{StaticResource Vf.Line}"
                     BorderThickness="0,0,1,0" Padding="0,4,0,4">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -101,7 +101,7 @@
                 <StackPanel>
                     <Button Command="{Binding ToggleMenuCommand}"
                             ToolTip="알고리즘 메뉴 접기/펼치기"
-                            Background="Transparent" Foreground="#FFCCCCCC"
+                            Background="Transparent" Foreground="#FFDADADA"
                             BorderThickness="0" Height="30" FontSize="14" Cursor="Hand">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -165,7 +165,7 @@
                     </TabItem>
                 </TabControl>
 
-                <Border Background="#FF1E1E1E">
+                <Border Background="{StaticResource Vf.Editor}">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed"/>

@@ -21,7 +21,7 @@
                         <Button Content="템플릿 파일 저장" Command="{Binding SaveTemplateCommand}"
                                 Padding="10,4" Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding TemplateInfo}" VerticalAlignment="Center"
-                                   Margin="10,0,0,0" Foreground="#FFCCCCCC"/>
+                                   Margin="10,0,0,0" Foreground="#FFDADADA"/>
                     </DockPanel>
                     <TextBlock TextWrapping="Wrap" Foreground="#FFB3B3B3" FontSize="11"
                                Text="저장은 set_template() 이 계산한 결과(옵션 + 템플릿 특징 + 회전 캐시)를 파일로 씁니다. 로드한 매처는 set_template() 없이 바로 검출할 수 있고, 파일의 옵션도 함께 적용됩니다."/>
@@ -87,7 +87,7 @@
                             Padding="12,5" Margin="0,8,0,6" HorizontalAlignment="Left"/>
                     <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="6"
                                Text="{Binding StatusText}" TextWrapping="Wrap"
-                               Foreground="#FFCCCCCC"/>
+                               Foreground="#FFDADADA"/>
                 </Grid>
             </GroupBox>
 
