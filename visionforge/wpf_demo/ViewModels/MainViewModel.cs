@@ -1,6 +1,8 @@
+using System.Collections.ObjectModel;
 using Prism.Commands;
 using Prism.Mvvm;
 using Prism.Navigation.Regions;
+using VisionForgeDemo.Models;
 using VisionForgeDemo.Services;
 
 namespace VisionForgeDemo.ViewModels
@@ -18,11 +20,56 @@ namespace VisionForgeDemo.ViewModels
             _matcher = matcher;
             _matcher.StateChanged += RefreshFromService;
 
+            // 좌측 알고리즘 메뉴: 감지 알고리즘이 늘어나면 여기에 항목을 추가하고,
+            // 해당 항목이 가리키는 전체 뷰를 셸에 연결한다 (지금은 Shape Matching).
+            Algorithms.Add(new AlgorithmEntry("shape_matching", "Shape Matching"));
+            SelectedAlgorithm = Algorithms[0];
+            Algorithms[0].IsSelected = true;
+
             // 두 뷰를 자기 Region 에 채운다. 뷰는 컨테이너가 만든다.
             regionManager.RegisterViewWithRegion("DetectionRegion", typeof(Views.DetectionView));
             regionManager.RegisterViewWithRegion("ConfigRegion", typeof(Views.ConfigView));
 
         }
+
+        // 좌측 메뉴: 펼침/접힘. 접히면 항목이 세로 탭으로 남는다.
+        private bool _isMenuExpanded = true;
+        public bool IsMenuExpanded
+        {
+            get => _isMenuExpanded;
+            set => SetProperty(ref _isMenuExpanded, value);
+        }
+
+        public ObservableCollection<AlgorithmEntry> Algorithms { get; } =
+            new ObservableCollection<AlgorithmEntry>();
+
+        private AlgorithmEntry _selectedAlgorithm;
+        public AlgorithmEntry SelectedAlgorithm
+        {
+            get => _selectedAlgorithm;
+            set
+            {
+                if (SetProperty(ref _selectedAlgorithm, value))
+                    RaisePropertyChanged(nameof(IsShapeMatchingSelected));
+            }
+        }
+
+        // 셸이 보여줄 뷰의 기준. 새 알고리즘이 오면 여기 대신 일반적인 판정으로 바꾼다.
+        public bool IsShapeMatchingSelected => SelectedAlgorithm?.Key == "shape_matching";
+
+        private DelegateCommand _toggleMenuCommand;
+        public DelegateCommand ToggleMenuCommand => _toggleMenuCommand ??=
+            new DelegateCommand(() => IsMenuExpanded = !IsMenuExpanded);
+
+        private DelegateCommand<AlgorithmEntry> _selectAlgorithmCommand;
+        public DelegateCommand<AlgorithmEntry> SelectAlgorithmCommand =>
+            _selectAlgorithmCommand ??= new DelegateCommand<AlgorithmEntry>(entry =>
+            {
+                if (entry == null) return;
+                foreach (var item in Algorithms)
+                    item.IsSelected = ReferenceEquals(item, entry);
+                SelectedAlgorithm = entry;
+            });
 
         private DelegateCommand _resetCommand;
         public DelegateCommand ResetCommand => _resetCommand ??= new DelegateCommand(() =>
