@@ -11,8 +11,8 @@ namespace VisionForgeDemo.ViewModels
 {
     // 설정 탭의 템플릿 설정 뷰 모델.
     // 흐름: 이미지 → [영역 지정] → 회전 사각형 ROI 지정/이동/회전 →
-    //       자동 크롭(회전 보정) 미리보기 → 미리보기 위에 독농 박스 → [템플릿 등록].
-    // ROI 는 소스 픽셀 좌표, 독농 박스는 크롭된 템플릿 좌표계다.
+    //       자동 크롭(회전 보정) 미리보기 → 미리보기 위에 무시 영역 박스 → [템플릿 등록].
+    // ROI 는 소스 픽셀 좌표, 무시 영역 박스는 크롭된 템플릿 좌표계다.
     public sealed class TemplateSetupViewModel : BindableBase
     {
         private readonly IMatcherService _matcher;
@@ -102,8 +102,8 @@ namespace VisionForgeDemo.ViewModels
                 var size = (int)Math.Round(_roiWidth) + "x" + (int)Math.Round(_roiHeight) +
                            " @ " + _roiAngle.ToString("0.0") + "°";
                 if (_matcher.HasTemplate)
-                    return "등록됨 — 템플릿 " + size + ", 독농 " + DontCare.Count + "개";
-                return "미등록 — 템플릿 " + size + ", 독농 " + DontCare.Count + "개";
+                    return "등록됨 — 템플릿 " + size + ", 무시 영역 " + DontCare.Count + "개";
+                return "미등록 — 템플릿 " + size + ", 무시 영역 " + DontCare.Count + "개";
             }
         }
 
@@ -163,7 +163,7 @@ namespace VisionForgeDemo.ViewModels
             _clearDontCareCommand ??= new DelegateCommand(() =>
             {
                 DontCare.Clear();
-                RefreshPreview("독농 박스 전체 삭제");
+                RefreshPreview("무시 영역 박스 전체 삭제");
             }, () => DontCare.Count > 0);
 
         private DelegateCommand _removeDontCareCommand;
@@ -174,7 +174,7 @@ namespace VisionForgeDemo.ViewModels
                     return;
                 DontCare.Remove(SelectedDontCare);
                 SelectedDontCare = DontCare.LastOrDefault();
-                RefreshPreview("독농 박스 삭제");
+                RefreshPreview("무시 영역 박스 삭제");
             }, () => SelectedDontCare != null);
 
         // ---- 줌 (검출 탭과 동일한 규칙) ----
@@ -424,7 +424,7 @@ namespace VisionForgeDemo.ViewModels
         }
 
         // ------------------------------------------------------------------
-        // 독농 박스 (템플릿 좌표계)
+        // 무시 영역 박스 (템플릿 좌표계)
         // ------------------------------------------------------------------
         public ObservableCollection<DontCareRow> DontCare { get; } =
             new ObservableCollection<DontCareRow>();
@@ -455,7 +455,7 @@ namespace VisionForgeDemo.ViewModels
             pw = Math.Min(pw, preview.PixelWidth - px);
             ph = Math.Min(ph, preview.PixelHeight - py);
             if (pw < 4 || ph < 4)
-                return "독농 박스가 너무 작습니다 (최소 4x4)";
+                return "무시 영역 박스가 너무 작습니다 (최소 4x4)";
             var row = new DontCareRow(px, py, pw, ph, DontCare.Count + 1);
             DontCare.Add(row);
             SelectedDontCare = row;
@@ -527,15 +527,15 @@ namespace VisionForgeDemo.ViewModels
                 if (error != null)
                     HintText = error;
                 else
-                    HintText = "독농 박스 추가 (" + DontCare.Count + "개) — [템플릿 등록]을 누르세요";
+                    HintText = "무시 영역 박스 추가 (" + DontCare.Count + "개) — [템플릿 등록]을 누르세요";
                 RaisePropertyChanged(nameof(TemplateInfo));
                 ClearDontCareCommand.RaiseCanExecuteChanged();
             }
         }
 
         // ------------------------------------------------------------------
-        // 크롭 미리보기 갱신 — ROI/각도/독농이 바뀔 때마다 서비스에 다시 요청한다.
-        // ApplyTemplate 은 서비스에 마지막으로 넘긴 독농을 쓰므로 항상 최신이다.
+        // 크롭 미리보기 갱신 — ROI/각도/무시 영역이 바뀔 때마다 서비스에 다시 요청한다.
+        // ApplyTemplate 은 서비스에 마지막으로 넘긴 무시 영역을 쓰므로 항상 최신이다.
         // ------------------------------------------------------------------
         private void RefreshPreview(string message)
         {
@@ -563,7 +563,7 @@ namespace VisionForgeDemo.ViewModels
             else
                 HintText = "크롭 " + (int)Math.Round(_roiWidth) + "x" +
                            (int)Math.Round(_roiHeight) +
-                           " — 독농 " + DontCare.Count + "개, [템플릿 등록]을 누르세요";
+                           " — 무시 영역 " + DontCare.Count + "개, [템플릿 등록]을 누르세요";
         }
 
         // ------------------------------------------------------------------

@@ -1,13 +1,15 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace VisionForgeDemo.Views
 {
     // 템플릿 설정 인터랙션:
     //   소스 영역  : 무장 시 드래그 = ROI(안쪽=이동, 손잡이=회전) / 무장 해제 = 패닝
-    //   미리보기 영역: 드래그 = 독농 박스 (무장 여부와 무관)
+    //   미리보기 영역: 드래그 = 무시 영역 박스 (무장 여부와 무관)
     // 좌표는 늘 각 Image 기준으로 구한다(GetPosition) — 줌/스크롤을 통과해도
     // 소스 픽셀 좌표가 나온다. 휠은 Ctrl 이 있을 때만 확대(뷰포트 기준).
     public partial class TemplateSetupView : UserControl
@@ -49,13 +51,31 @@ namespace VisionForgeDemo.Views
         private Point _panStart;
         private double _panStartOffsetX, _panStartOffsetY;
 
+        // 버튼/텍스트박스/슬라이더/스크롤바/리스트 위의 클릭은 개입하지 않는다.
+        // (개입하면 캡처를 빼앗아 클릭이 죽는다 — DetectionView 와 같은 결함.)
+        private static bool OverInteractive(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is ButtonBase ||
+                    source is TextBoxBase ||
+                    source is RangeBase ||
+                    source is System.Windows.Controls.ListBox ||
+                    source is System.Windows.Controls.ListView)
+                    return true;
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return false;
+        }
+
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             var vm = ViewModel;
-            if (vm == null)
+            if (vm == null ||
+                OverInteractive(e.OriginalSource as DependencyObject))
                 return;
 
-            // 미리보기(독농) 영역 판정 — 좌표는 PreviewImage 기준
+            // 미리보기(무시 영역) 영역 판정 — 좌표는 PreviewImage 기준
             var pp = e.GetPosition(PreviewImage);
             var inPreview = vm.TemplatePreview != null &&
                              pp.X >= 0 && pp.Y >= 0 &&

@@ -1,6 +1,6 @@
 namespace VisionForgeDemo.Models
 {
-    // 독농(don't care) 박스 한 개. 좌표는 크롭된 템플릿 픽셀이다.
+    // 무시 영역(don't care) 박스 한 개. 좌표는 크롭된 템플릿 픽셀이다.
     // View 는 이 값만 바인딩한다.
     public sealed class DontCareRow
     {

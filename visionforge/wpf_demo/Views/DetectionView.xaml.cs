@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace VisionForgeDemo.Views
 {
@@ -28,9 +30,28 @@ namespace VisionForgeDemo.Views
         private ViewModels.DetectionViewModel ViewModel =>
             DataContext as ViewModels.DetectionViewModel;
 
+        // 눌린 곳이 버튼/텍스트박스/슬라이더/스크롤바/리스트면 개입하지 않는다.
+        // 개입하면 마우스 다운에서 마우스 캡처를 뺏어 그 컨트롤의 클릭이 죽는다
+        // (버튼이 Up 을 못 받아) — 실제로 드래그 추가 후 실마우스 클릭이 전부 죽었다.
+        private static bool OverInteractive(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is ButtonBase ||
+                    source is TextBoxBase ||
+                    source is RangeBase ||
+                    source is System.Windows.Controls.ListBox ||
+                    source is System.Windows.Controls.ListView)
+                    return true;
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return false;
+        }
+
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (ViewModel == null)
+            if (ViewModel == null ||
+                OverInteractive(e.OriginalSource as DependencyObject))
                 return;
             // 템플릿 영역 지정은 설정 탭 전용이므로 검출 뷰의 좌클릭 드래그는
             // 항상 뷰포트 이동(패닝)이다. 캡처해서 밖으로 나가도 계속 받는다.

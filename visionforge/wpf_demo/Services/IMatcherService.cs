@@ -21,11 +21,11 @@ namespace VisionForgeDemo.Services
         bool LoadImage(string path);
 
         // 회전 사각형 ROI 를 소스에서 잘라 '회전 보정된'(축 정렬) 템플릿으로
-        // 만든다. 독농(don't care) 박스는 템플릿 좌표계(크롭 후)로 받는다.
+        // 만든다. 무시 영역(don't care) 박스는 템플릿 좌표계(크롭 후)로 받는다.
         // ApplyTemplate 까지 미리보기 상태로 유지된다. 성공 시 null.
         string SetTemplateRotated(double left, double top, double width, double height,
                                   double angleDegrees, uint[] dontCare);
-        // 방금 만든 회전 보정 템플릿 미리보기(독농 박스를 그릴 기준 화면).
+        // 방금 만든 회전 보정 템플릿 미리보기(무시 영역 박스를 그릴 기준 화면).
         BitmapSource TemplatePreview { get; }
         bool HasPendingTemplate { get; }
 

@@ -13,7 +13,7 @@ namespace VisionForgeDemo.Services
         private BitmapSource _sourceBitmap;
         private VisionForge.Image _pendingTemplate;   // ROI 로 자른 상태(등록 전)
         private VisionForge.Image _template;          // 등록에 성공한 템플릿
-        private uint[] _pendingDontCare;              // 독농 박스(템플릿 좌표계)
+        private uint[] _pendingDontCare;              // 무시 영역 박스(템플릿 좌표계)
         private uint[] _templateDontCare;             // 등록 성공본 — 옵션 재적용 시 복원
         private BitmapSource _templatePreview;        // 회전 보정 크롭 미리보기
         private ShapeMatcher _matcher;
