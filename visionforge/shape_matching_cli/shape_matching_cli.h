@@ -2,7 +2,7 @@
 
 // C#/CLI 인터페이스 -- shape_matching.
 //
-// visionforge::v1::shape_matcher 및 옵션/결과 구조체를 .NET 에 노출한다.
+// visionforge::v1::shape_matching::gradient_matcher 및 옵션/결과 구조체를 .NET 에 노출한다.
 // image_cli 의 VisionForge.Image 를 인자로 받으므로 두 어셈블리를 같이 배포한다.
 //
 // 네이티브 예외는 전부 관리형 예외로 바꾼다:
@@ -48,10 +48,10 @@ static std::string to_ansi_path(System::String^ path)
 
 namespace VisionForge
 {
-    public ref class ShapeMatchPoint sealed
+    public ref class GradientMatchPoint sealed
     {
     public:
-        ShapeMatchPoint(double x, double y)
+        GradientMatchPoint(double x, double y)
         {
             X = x;
             Y = y;
@@ -60,32 +60,32 @@ namespace VisionForge
         property double Y;
     };
 
-    public ref class ShapeRotationCorners sealed
+    public ref class GradientRotationCorners sealed
     {
     public:
-        explicit ShapeRotationCorners(double angle)
+        explicit GradientRotationCorners(double angle)
         {
             AngleDegrees = angle;
-            TopLeft = gcnew ShapeMatchPoint(0.0, 0.0);
-            TopRight = gcnew ShapeMatchPoint(0.0, 0.0);
-            BottomLeft = gcnew ShapeMatchPoint(0.0, 0.0);
-            BottomRight = gcnew ShapeMatchPoint(0.0, 0.0);
+            TopLeft = gcnew GradientMatchPoint(0.0, 0.0);
+            TopRight = gcnew GradientMatchPoint(0.0, 0.0);
+            BottomLeft = gcnew GradientMatchPoint(0.0, 0.0);
+            BottomRight = gcnew GradientMatchPoint(0.0, 0.0);
         }
         property double AngleDegrees;
-        property ShapeMatchPoint^ TopLeft;
-        property ShapeMatchPoint^ TopRight;
-        property ShapeMatchPoint^ BottomLeft;
-        property ShapeMatchPoint^ BottomRight;
+        property GradientMatchPoint^ TopLeft;
+        property GradientMatchPoint^ TopRight;
+        property GradientMatchPoint^ BottomLeft;
+        property GradientMatchPoint^ BottomRight;
     };
 
     // 찾은 한 객체. 항상 minimum_score 를 통과한 결과라 Found 는 항상 true 이며,
     // match() 가 빈 배열을 돌려주었다는 뜻이 곧 "못 찾았다"이다.
-    public ref class ShapeMatchResult sealed
+    public ref class GradientMatchResult sealed
     {
     public:
-        ShapeMatchResult(bool found, double x, double y, double angleDegrees, double score,
-                         ShapeMatchPoint^ topLeft, ShapeMatchPoint^ topRight,
-                         ShapeMatchPoint^ bottomLeft, ShapeMatchPoint^ bottomRight)
+        GradientMatchResult(bool found, double x, double y, double angleDegrees, double score,
+                         GradientMatchPoint^ topLeft, GradientMatchPoint^ topRight,
+                         GradientMatchPoint^ bottomLeft, GradientMatchPoint^ bottomRight)
         {
             Found = found;
             X = x;
@@ -102,22 +102,22 @@ namespace VisionForge
         property double Y;
         property double AngleDegrees;
         property double Score;
-        property ShapeMatchPoint^ TopLeft;
-        property ShapeMatchPoint^ TopRight;
-        property ShapeMatchPoint^ BottomLeft;
-        property ShapeMatchPoint^ BottomRight;
+        property GradientMatchPoint^ TopLeft;
+        property GradientMatchPoint^ TopRight;
+        property GradientMatchPoint^ BottomLeft;
+        property GradientMatchPoint^ BottomRight;
     };
 
-    // visionforge::v1::shape_match_options 와 1:1 대응. 필드가 네이티브에 추가되면
+    // visionforge::v1::shape_matching::gradient_match_options 와 1:1 대응. 필드가 네이티브에 추가되면
     // 이 클래스에도 반드시 추가한다(AGENTS.md 의 C# 동기화 규칙).
-    public ref class ShapeMatchOptions sealed
+    public ref class GradientMatchOptions sealed
     {
     public:
-        // 네이티브 shape_match_options 의 필드 초기값과 정확히 같아야 한다.
+        // 네이티브 gradient_match_options 의 필드 초기값과 정확히 같아야 한다.
         // managed 속성은 기본적으로 0/false 이라, 네이티브 기본값을 복사하지
         // 않으면 일부 필드만 지정한 C# 코드가 validate_options 에 막힌다
         // (std::invalid_argument: Invalid shape matching options).
-        ShapeMatchOptions()
+        GradientMatchOptions()
         {
             PyramidLevels = 3;
             RotationMinDegrees = -180.0;
@@ -160,10 +160,10 @@ namespace VisionForge
         property unsigned ParallelThreads;
     };
 
-    public ref class ShapeMatcher sealed : public System::IDisposable
+    public ref class GradientMatcher sealed : public System::IDisposable
     {
     private:
-        visionforge::v1::shape_matcher* native_;
+        visionforge::v1::shape_matching::gradient_matcher* native_;
 
         void release()
         {
@@ -172,18 +172,18 @@ namespace VisionForge
             native_ = nullptr;
         }
 
-        visionforge::v1::shape_matcher* alive()
+        visionforge::v1::shape_matching::gradient_matcher* alive()
         {
             if (native_ == nullptr)
-                throw gcnew System::ObjectDisposedException("VisionForge.ShapeMatcher");
+                throw gcnew System::ObjectDisposedException("VisionForge.GradientMatcher");
             return native_;
         }
 
-        // 옵션 구조체를 네이티브로 복사한다. ShapeMatchOptions 의 값은
+        // 옵션 구조체를 네이티브로 복사한다. GradientMatchOptions 의 값은
         // validate_options 검증을 통과해야 하므로 실패 시 그대로 예외를 넘긴다.
-        visionforge::v1::shape_match_options to_native(ShapeMatchOptions^ source)
+        visionforge::v1::shape_matching::gradient_match_options to_native(GradientMatchOptions^ source)
         {
-            visionforge::v1::shape_match_options target;
+            visionforge::v1::shape_matching::gradient_match_options target;
             if (source == nullptr)
                 return target;
             target.pyramid_levels = source->PyramidLevels;
@@ -209,9 +209,9 @@ namespace VisionForge
             return target;
         }
 
-        ShapeMatchOptions^ from_native(const visionforge::v1::shape_match_options& source)
+        GradientMatchOptions^ from_native(const visionforge::v1::shape_matching::gradient_match_options& source)
         {
-            ShapeMatchOptions^ result = gcnew ShapeMatchOptions();
+            GradientMatchOptions^ result = gcnew GradientMatchOptions();
             result->PyramidLevels = static_cast<unsigned>(source.pyramid_levels);
             result->RotationMinDegrees = source.rotation_min_degrees;
             result->RotationMaxDegrees = source.rotation_max_degrees;
@@ -236,16 +236,16 @@ namespace VisionForge
         }
 
     public:
-        ShapeMatcher() : native_(new visionforge::v1::shape_matcher()) {}
+        GradientMatcher() : native_(new visionforge::v1::shape_matching::gradient_matcher()) {}
 
-        explicit ShapeMatcher(ShapeMatchOptions^ options) : native_(nullptr)
+        explicit GradientMatcher(GradientMatchOptions^ options) : native_(nullptr)
         {
-            const visionforge::v1::shape_match_options native_options = to_native(options);
+            const visionforge::v1::shape_matching::gradient_match_options native_options = to_native(options);
             // 네이티브 예외가 관리형 경계를 그냥 넘으면 C# 에서 잡히지 않고
             // 프로세스가 종료된다(0xC000013A). 생성자도 반드시 번역한다.
             try
             {
-                native_ = new visionforge::v1::shape_matcher(native_options);
+                native_ = new visionforge::v1::shape_matching::gradient_matcher(native_options);
             }
             catch (const std::invalid_argument& error)
             {
@@ -261,8 +261,8 @@ namespace VisionForge
             }
         }
 
-        ~ShapeMatcher() { this->!ShapeMatcher(); }
-        !ShapeMatcher() { release(); }
+        ~GradientMatcher() { this->!GradientMatcher(); }
+        !GradientMatcher() { release(); }
 
         // set_template() 은 원본 픽셀을 보관하지 않고 특징만 추출한다.
         void SetTemplate(Image^ templateImage)
@@ -280,8 +280,8 @@ namespace VisionForge
                 reinterpret_cast<visionforge::v1::image*>(templateImage->NativeHandle.ToPointer());
             if (native_image == nullptr)
                 throw gcnew System::ObjectDisposedException("VisionForge.Image");
-            visionforge::v1::shape_matcher* matcher = alive();
-            std::vector<visionforge::v1::shape_match_rect> rects;
+            visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
+            std::vector<visionforge::v1::shape_matching::gradient_match_rect> rects;
             if (dontCareRects != nullptr)
             {
                 if (dontCareRects->Length % 4 != 0)
@@ -321,18 +321,18 @@ namespace VisionForge
             bool get() { return native_ != nullptr && native_->has_template(); }
         }
 
-        property ShapeMatchOptions^ Options
+        property GradientMatchOptions^ Options
         {
-            ShapeMatchOptions^ get()
+            GradientMatchOptions^ get()
             {
-                visionforge::v1::shape_matcher* matcher = alive();
+                visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
                 return from_native(matcher->options());
             }
-            void set(ShapeMatchOptions^ value)
+            void set(GradientMatchOptions^ value)
             {
                 if (value == nullptr)
                     throw gcnew System::ArgumentNullException("value");
-                const visionforge::v1::shape_match_options native_options = to_native(value);
+                const visionforge::v1::shape_matching::gradient_match_options native_options = to_native(value);
                 // 네이티브 예외가 관리형 경계를 넘으면 C# 에서 잡히지 않으므로
                 // 생성자와 같은 방식으로 번역한다.
                 try
@@ -355,7 +355,7 @@ namespace VisionForge
         }
 
         // 찾은 객체 전부를 점수 내림차순으로 돌려준다. 비어 있으면 못 찾은 것이다.
-        array<ShapeMatchResult^>^ Match(Image^ source)
+        array<GradientMatchResult^>^ Match(Image^ source)
         {
             if (source == nullptr)
                 throw gcnew System::ArgumentNullException("source");
@@ -363,8 +363,8 @@ namespace VisionForge
                 reinterpret_cast<visionforge::v1::image*>(source->NativeHandle.ToPointer());
             if (native_image == nullptr)
                 throw gcnew System::ObjectDisposedException("VisionForge.Image");
-            visionforge::v1::shape_matcher* matcher = alive();
-            std::vector<visionforge::v1::shape_match_result> matches;
+            visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
+            std::vector<visionforge::v1::shape_matching::gradient_match_result> matches;
             try
             {
                 matches = matcher->match(*native_image);
@@ -382,36 +382,36 @@ namespace VisionForge
                 throw gcnew System::Exception(gcnew System::String(error.what()));
             }
 
-            array<ShapeMatchResult^>^ results =
-                gcnew array<ShapeMatchResult^>(static_cast<int>(matches.size()));
+            array<GradientMatchResult^>^ results =
+                gcnew array<GradientMatchResult^>(static_cast<int>(matches.size()));
             for (std::size_t i = 0; i < matches.size(); ++i)
             {
-                const visionforge::v1::shape_match_result& item = matches[i];
-                results[static_cast<int>(i)] = gcnew ShapeMatchResult(
+                const visionforge::v1::shape_matching::gradient_match_result& item = matches[i];
+                results[static_cast<int>(i)] = gcnew GradientMatchResult(
                     item.found, item.x, item.y, item.angle_degrees, item.score,
-                    gcnew ShapeMatchPoint(item.top_left.x, item.top_left.y),
-                    gcnew ShapeMatchPoint(item.top_right.x, item.top_right.y),
-                    gcnew ShapeMatchPoint(item.bottom_left.x, item.bottom_left.y),
-                    gcnew ShapeMatchPoint(item.bottom_right.x, item.bottom_right.y));
+                    gcnew GradientMatchPoint(item.top_left.x, item.top_left.y),
+                    gcnew GradientMatchPoint(item.top_right.x, item.top_right.y),
+                    gcnew GradientMatchPoint(item.bottom_left.x, item.bottom_left.y),
+                    gcnew GradientMatchPoint(item.bottom_right.x, item.bottom_right.y));
             }
             return results;
         }
 
-        array<ShapeRotationCorners^>^ RotatedTemplateCorners()
+        array<GradientRotationCorners^>^ RotatedTemplateCorners()
         {
-            visionforge::v1::shape_matcher* matcher = alive();
-            const std::vector<visionforge::v1::shape_rotation_corners> corners =
+            visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
+            const std::vector<visionforge::v1::shape_matching::gradient_rotation_corners> corners =
                 matcher->rotated_template_corners();
-            array<ShapeRotationCorners^>^ results =
-                gcnew array<ShapeRotationCorners^>(static_cast<int>(corners.size()));
+            array<GradientRotationCorners^>^ results =
+                gcnew array<GradientRotationCorners^>(static_cast<int>(corners.size()));
             for (std::size_t i = 0; i < corners.size(); ++i)
             {
-                const visionforge::v1::shape_rotation_corners& item = corners[i];
-                ShapeRotationCorners^ entry = gcnew ShapeRotationCorners(item.angle_degrees);
-                entry->TopLeft = gcnew ShapeMatchPoint(item.top_left.x, item.top_left.y);
-                entry->TopRight = gcnew ShapeMatchPoint(item.top_right.x, item.top_right.y);
-                entry->BottomLeft = gcnew ShapeMatchPoint(item.bottom_left.x, item.bottom_left.y);
-                entry->BottomRight = gcnew ShapeMatchPoint(item.bottom_right.x, item.bottom_right.y);
+                const visionforge::v1::shape_matching::gradient_rotation_corners& item = corners[i];
+                GradientRotationCorners^ entry = gcnew GradientRotationCorners(item.angle_degrees);
+                entry->TopLeft = gcnew GradientMatchPoint(item.top_left.x, item.top_left.y);
+                entry->TopRight = gcnew GradientMatchPoint(item.top_right.x, item.top_right.y);
+                entry->BottomLeft = gcnew GradientMatchPoint(item.bottom_left.x, item.bottom_left.y);
+                entry->BottomRight = gcnew GradientMatchPoint(item.bottom_right.x, item.bottom_right.y);
                 results[static_cast<int>(i)] = entry;
             }
             return results;
@@ -420,7 +420,7 @@ namespace VisionForge
         // set_template() 이 계산한 결과(옵션 + 템플릿 특징 + 회전 캐시)를 파일로 쓴다.
         void Save(System::String^ path)
         {
-            visionforge::v1::shape_matcher* matcher = alive();
+            visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
             const std::string native_path = to_ansi_path(path);
             try
             {
@@ -443,7 +443,7 @@ namespace VisionForge
         // 파일의 값으로 옵션을 포함한 상태 전체를 교체한다. 실패 시 자기 상태 불변.
         void Load(System::String^ path)
         {
-            visionforge::v1::shape_matcher* matcher = alive();
+            visionforge::v1::shape_matching::gradient_matcher* matcher = alive();
             const std::string native_path = to_ansi_path(path);
             try
             {

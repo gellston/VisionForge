@@ -16,8 +16,8 @@ namespace VisionForgeDemo.Services
         private uint[] _pendingDontCare;              // 무시 영역 박스(템플릿 좌표계)
         private uint[] _templateDontCare;             // 등록 성공본 — 옵션 재적용 시 복원
         private BitmapSource _templatePreview;        // 회전 보정 크롭 미리보기
-        private ShapeMatcher _matcher;
-        private ShapeMatchOptions _options;
+        private GradientMatcher _matcher;
+        private GradientMatchOptions _options;
         private string _templatePath;                 // 마지막 저장/로드 경로
 
         public MatcherService()
@@ -26,7 +26,7 @@ namespace VisionForgeDemo.Services
             // 핀 15/15 검출로 검증한 권장 구성을 기본값으로 심는다
             // (result_render 권장 인자와 동일: 검증 구성의 minScore 0.55, th 12,
             //  level 4, step 2, dr 0, rad 1, edge 0, cand 64, aStep 2, aScan 4).
-            _options = new ShapeMatchOptions
+            _options = new GradientMatchOptions
             {
                 PyramidLevels = 4,
                 SearchStep = 2,
@@ -47,7 +47,7 @@ namespace VisionForgeDemo.Services
                 NmsAngleDegrees = 30.0,
                 RefinePositionRadius = 1,
             };
-            _matcher = new ShapeMatcher(_options);
+            _matcher = new GradientMatcher(_options);
         }
 
         public event Action StateChanged;
@@ -64,7 +64,7 @@ namespace VisionForgeDemo.Services
         public bool HasTemplate => _matcher.HasTemplate;
         public bool HasPendingTemplate => _pendingTemplate != null;
         public BitmapSource TemplatePreview => _templatePreview;
-        public ShapeMatchOptions CurrentOptions => _options;
+        public GradientMatchOptions CurrentOptions => _options;
 
         public bool LoadImage(string path)
         {
@@ -222,12 +222,12 @@ namespace VisionForgeDemo.Services
             }
         }
 
-        public string ApplyOptions(ShapeMatchOptions next)
+        public string ApplyOptions(GradientMatchOptions next)
         {
             try
             {
                 // 검증은 네이티브 validate_options 가 한다. 실패하면 매처를 바꾸지 않는다.
-                var fresh = new ShapeMatcher(next);
+                var fresh = new GradientMatcher(next);
                 _matcher.Dispose();
                 _matcher = fresh;
                 _options = next;
@@ -298,11 +298,11 @@ namespace VisionForgeDemo.Services
             }
         }
 
-        public ShapeMatchResult[] Match(out string error)
+        public GradientMatchResult[] Match(out string error)
         {
             error = null;
-            if (_source == null) { error = "이미지를 먼저 열어 주세요"; return Array.Empty<ShapeMatchResult>(); }
-            if (!_matcher.HasTemplate) { error = "템플릿을 먼저 등록해 주세요"; return Array.Empty<ShapeMatchResult>(); }
+            if (_source == null) { error = "이미지를 먼저 열어 주세요"; return Array.Empty<GradientMatchResult>(); }
+            if (!_matcher.HasTemplate) { error = "템플릿을 먼저 등록해 주세요"; return Array.Empty<GradientMatchResult>(); }
             try
             {
                 return _matcher.Match(_source);
@@ -310,7 +310,7 @@ namespace VisionForgeDemo.Services
             catch (Exception ex)
             {
                 error = ex.Message;
-                return Array.Empty<ShapeMatchResult>();
+                return Array.Empty<GradientMatchResult>();
             }
         }
 

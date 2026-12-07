@@ -21,8 +21,8 @@ namespace VisionForgeDemo.ViewModels
             _matcher.StateChanged += RefreshFromService;
 
             // 좌측 알고리즘 메뉴: 감지 알고리즘이 늘어나면 여기에 항목을 추가하고,
-            // 해당 항목이 가리키는 전체 뷰를 셸에 연결한다 (지금은 Shape Matching).
-            Algorithms.Add(new AlgorithmEntry("shape_matching", "Shape Matching"));
+            // 해당 항목이 가리키는 전체 뷰를 셸에 연결한다 (지금은 Gradient Matching).
+            Algorithms.Add(new AlgorithmEntry("gradient_matching", "Gradient Matching"));
             SelectedAlgorithm = Algorithms[0];
             Algorithms[0].IsSelected = true;
 
@@ -50,12 +50,12 @@ namespace VisionForgeDemo.ViewModels
             set
             {
                 if (SetProperty(ref _selectedAlgorithm, value))
-                    RaisePropertyChanged(nameof(IsShapeMatchingSelected));
+                    RaisePropertyChanged(nameof(IsGradientMatchingSelected));
             }
         }
 
         // 셸이 보여줄 뷰의 기준. 새 알고리즘이 오면 여기 대신 일반적인 판정으로 바꾼다.
-        public bool IsShapeMatchingSelected => SelectedAlgorithm?.Key == "shape_matching";
+        public bool IsGradientMatchingSelected => SelectedAlgorithm?.Key == "gradient_matching";
 
         private DelegateCommand _toggleMenuCommand;
         public DelegateCommand ToggleMenuCommand => _toggleMenuCommand ??=

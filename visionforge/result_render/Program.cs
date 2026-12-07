@@ -126,7 +126,7 @@ namespace VisionForgeRender
                 templateImage = source.Crop(tx, ty, tw, th);
             using var template = templateImage;
 
-            var options = new ShapeMatchOptions
+            var options = new GradientMatchOptions
             {
                 PyramidLevels = (uint)pyramidLevels,
                 SearchStep = (uint)searchStep,
@@ -146,12 +146,12 @@ namespace VisionForgeRender
                 ParallelThreads = (uint)parallelThreads,
             };
 
-            using var matcher = new ShapeMatcher(options);
+            using var matcher = new GradientMatcher(options);
             var templateClock = System.Diagnostics.Stopwatch.StartNew();
             matcher.SetTemplate(template, dontCare.Count > 0 ? dontCare.ToArray() : null);
             templateClock.Stop();
 
-            var matches = Array.Empty<ShapeMatchResult>();
+            var matches = Array.Empty<GradientMatchResult>();
             double matchMs = 0.0;
             // 최초 1회는 페이지/캐시 워밍업이므로 빼고 평균을 낸다.
             const int runs = 3;
@@ -198,7 +198,7 @@ namespace VisionForgeRender
         }
 
         private static BitmapSource Render(BitmapSource source, uint tx, uint ty,
-                                           uint tw, uint th, ShapeMatchResult[] matches)
+                                           uint tw, uint th, GradientMatchResult[] matches)
         {
             double w = source.PixelWidth;
             double h = source.PixelHeight;

@@ -21,6 +21,7 @@
 namespace
 {
 using namespace visionforge::v1;
+using namespace visionforge::v1::shape_matching;
 constexpr double pi = 3.14159265358979323846;
 
 void require(bool value, const char* message)
@@ -81,7 +82,7 @@ image scene(const image& model, double cx, double cy, double angle, std::size_t 
     return result;
 }
 
-void check_location(const shape_match_result& match, double x, double y, double angle)
+void check_location(const gradient_match_result& match, double x, double y, double angle)
 {
     std::cout << "match: " << match.found << " center=" << match.x << ',' << match.y
               << " angle=" << match.angle_degrees << " score=" << match.score << '\n';
@@ -94,25 +95,25 @@ void check_location(const shape_match_result& match, double x, double y, double 
 // match() now returns every object it found. These two let the existing
 // assertions keep talking about one: the vector overload checks the best one,
 // best_of() pulls it out for tests that compare poses field by field.
-void check_location(const std::vector<shape_match_result>& matches, double x, double y,
+void check_location(const std::vector<gradient_match_result>& matches, double x, double y,
                     double angle)
 {
     require(!matches.empty(), "Expected a match");
     check_location(matches.front(), x, y, angle);
 }
 
-shape_match_result best_of(const std::vector<shape_match_result>& matches)
+gradient_match_result best_of(const std::vector<gradient_match_result>& matches)
 {
-    return matches.empty() ? shape_match_result{} : matches.front();
+    return matches.empty() ? gradient_match_result{} : matches.front();
 }
 void test_matching()
 {
     auto model = pattern();
-    shape_match_options options;
+    gradient_match_options options;
     options.rotation_min_degrees = -45.0;
     options.rotation_max_degrees = 45.0;
     options.minimum_score = 0.65;
-    shape_matcher matcher(options);
+    gradient_matcher matcher(options);
     require(!matcher.has_template(), "Unexpected initial template");
     matcher.set_template(model);
     require(matcher.has_template(), "Template not retained");
@@ -128,7 +129,7 @@ void test_matching()
     require(matcher.match(image(5, 5, 1)).empty(), "Oversized template must not match");
 
     options.pyramid_levels = 1;
-    shape_matcher exhaustive(options);
+    gradient_matcher exhaustive(options);
     exhaustive.set_template(model);
     const auto full = best_of(exhaustive.match(rotated));
     const auto refined = best_of(matcher.match(rotated));
@@ -138,13 +139,13 @@ void test_matching()
             "Pyramid refinement must evaluate the final pose in the original image");
 
     options.pyramid_levels = 2;
-    shape_matcher two_levels(options);
+    gradient_matcher two_levels(options);
     two_levels.set_template(model);
     check_location(two_levels.match(rotated), 54.0, 49.0, 30.0);
 
     options.rotation_min_degrees = 12.0;
     options.rotation_max_degrees = 12.0;
-    shape_matcher fixed_angle(options);
+    gradient_matcher fixed_angle(options);
     fixed_angle.set_template(model);
     const auto fixed = best_of(fixed_angle.match(scene(model, 50.0, 45.0, 12.0)));
     check_location(fixed, 50.0, 45.0, 12.0);
@@ -154,7 +155,7 @@ void test_matching()
     options.rotation_min_degrees = 0.0;
     options.rotation_max_degrees = 17.0;
     options.rotation_step_degrees = 10.0;
-    shape_matcher endpoint(options);
+    gradient_matcher endpoint(options);
     endpoint.set_template(model);
     const auto end = best_of(endpoint.match(scene(model, 50.0, 45.0, 17.0)));
     check_location(end, 50.0, 45.0, 17.0);
@@ -165,7 +166,7 @@ void test_matching()
     options.rotation_min_degrees = 0.0;
     options.rotation_max_degrees = 0.0;
     options.minimum_score = 0.95;
-    shape_matcher brightness(options);
+    gradient_matcher brightness(options);
     brightness.set_template(model);
     auto illuminated = scene(model, 33.0, 31.0, 0.0);
     for (std::size_t i = 0; i < illuminated.stride() * illuminated.height(); ++i)
@@ -182,13 +183,13 @@ void test_matching()
     options.rotation_min_degrees = 0.0;
     options.rotation_max_degrees = 0.0;
     options.pyramid_levels = 3;
-    shape_matcher even(options);
+    gradient_matcher even(options);
     even.set_template(even_model);
     check_location(even.match(scene(even_model, 50.5, 45.5, 0.0)), 50.5, 45.5, 0.0);
 
     const auto unrotated_scene = scene(model, 54.0, 49.0, 0.0);
     const auto template_roi = unrotated_scene.crop(42, 38, 25, 23);
-    shape_matcher roi_matcher(matcher.options());
+    gradient_matcher roi_matcher(matcher.options());
     roi_matcher.set_template(template_roi);
     check_location(roi_matcher.match(rotated), 54.0, 49.0, 30.0);
 
@@ -203,10 +204,10 @@ void test_matching()
     auto moved = std::move(copied);
     require(!copied.has_template(), "Moved-from matcher must be empty");
     check_location(moved.match(rotated), 54.0, 49.0, 30.0);
-    shape_matcher assigned;
+    gradient_matcher assigned;
     assigned = moved;
     require(assigned.has_template(), "Copy assignment lost template");
-    shape_matcher move_assigned;
+    gradient_matcher move_assigned;
     move_assigned = std::move(assigned);
     require(move_assigned.has_template() && !assigned.has_template(), "Move assignment lost template");
 }
@@ -222,12 +223,12 @@ void test_result_corners()
             const auto model = even ? pattern(26, 24) : pattern();
             for (const double angle : {0.0, 30.0, -30.0, 90.0, -90.0, 180.0})
             {
-                shape_match_options options;
+                gradient_match_options options;
                 options.pyramid_levels = levels;
                 options.rotation_min_degrees = angle;
                 options.rotation_max_degrees = angle;
                 options.minimum_score = 0.65;
-                shape_matcher matcher(options);
+                gradient_matcher matcher(options);
                 matcher.set_template(model);
                 const double cx = even ? 50.5 : 50.0;
                 const double cy = even ? 45.5 : 45.0;
@@ -235,7 +236,7 @@ void test_result_corners()
                 check_location(result, cx, cy, angle);
                 const double c = std::cos(result.angle_degrees * pi / 180.0);
                 const double s = std::sin(result.angle_degrees * pi / 180.0);
-                const auto check_corner = [&](const shape_match_point& point, double tx, double ty) {
+                const auto check_corner = [&](const gradient_match_point& point, double tx, double ty) {
                     const double dx = point.x - result.x, dy = point.y - result.y;
                     require(std::abs(c * dx + s * dy + (model.width() - 1.0) / 2.0 - tx) < 1e-9
                          && std::abs(-s * dx + c * dy + (model.height() - 1.0) / 2.0 - ty) < 1e-9,
@@ -255,7 +256,7 @@ void test_result_corners()
 
 void test_validation()
 {
-    shape_matcher matcher;
+    gradient_matcher matcher;
     require_throws<std::logic_error>([&] { (void)matcher.match(image(32, 32, 1)); });
     require_throws<std::invalid_argument>([&] { matcher.set_template(image{}); });
     require_throws<std::invalid_argument>([&] { matcher.set_template(image(25, 23, 2)); });
@@ -263,10 +264,10 @@ void test_validation()
     require_throws<std::invalid_argument>([&] { matcher.set_template(pattern(25, 23)); matcher.set_template(image(5, 5, 1)); });
     require_throws<std::invalid_argument>([&] { (void)matcher.match(image{}); });
     require_throws<std::invalid_argument>([&] { (void)matcher.match(image(32, 32, 2)); });
-    const auto invalid = [](shape_match_options options) {
-        require_throws<std::invalid_argument>([&] { shape_matcher bad(options); });
+    const auto invalid = [](gradient_match_options options) {
+        require_throws<std::invalid_argument>([&] { gradient_matcher bad(options); });
     };
-    shape_match_options options;
+    gradient_match_options options;
     options.pyramid_levels = 0; invalid(options);
     options = {}; options.pyramid_levels = 17; invalid(options);
     options = {}; options.rotation_step_degrees = 0.0; invalid(options);
@@ -285,10 +286,10 @@ void test_full_rotation_range()
     // The rotation range is an option; exercise it explicitly at -180..180 with
     // every other option left at its default.
     const auto model = pattern();
-    shape_match_options options;
+    gradient_match_options options;
     options.rotation_min_degrees = -180.0;
     options.rotation_max_degrees = 180.0;
-    shape_matcher matcher(options);
+    gradient_matcher matcher(options);
     require(matcher.options().rotation_min_degrees == -180.0
          && matcher.options().rotation_max_degrees == 180.0,
             "Rotation range must be readable back from options()");
@@ -330,16 +331,16 @@ void test_full_rotation_range()
 void test_rotation_corners()
 {
     // No template yet: no rotations to report.
-    shape_matcher empty;
+    gradient_matcher empty;
     require(empty.rotated_template_corners().empty(), "Empty matcher must report no rotation corners");
 
     const auto model = pattern();
-    shape_match_options options;
+    gradient_match_options options;
     options.rotation_min_degrees = -30.0;
     options.rotation_max_degrees = 30.0;
     options.rotation_step_degrees = 15.0;
     options.minimum_score = 0.65;
-    shape_matcher matcher(options);
+    gradient_matcher matcher(options);
     matcher.set_template(model);
     const auto corners = matcher.rotated_template_corners();
     // -30, -15, 0, 15, 30 -> five angles.
@@ -354,7 +355,7 @@ void test_rotation_corners()
         const double c = std::cos(corners[i].angle_degrees * pi / 180.0);
         const double s = std::sin(corners[i].angle_degrees * pi / 180.0);
         // Corners are template-center relative: rotate the unrotated offsets and compare.
-        const auto check = [&](const shape_match_point& point, double tx, double ty) {
+        const auto check = [&](const gradient_match_point& point, double tx, double ty) {
             require(std::abs(point.x - (c * tx - s * ty)) < 1e-9
                  && std::abs(point.y - (s * tx + c * ty)) < 1e-9,
                     "Rotation corner does not match the rotation matrix");
@@ -394,16 +395,16 @@ void test_refine_options()
     const auto rotated = scene(model, 54.0, 49.0, 30.0);
 
     // Defaults keep the historical neighborhood: +/-2 px and +/-1 angle step.
-    shape_matcher defaults;
+    gradient_matcher defaults;
     require(defaults.options().refine_position_radius == 2
          && defaults.options().refine_angle_steps == 1,
             "Refine defaults must stay at 2 px and 1 angle step");
 
     // Widening the neighborhood still finds the same pose.
-    shape_match_options wide;
+    gradient_match_options wide;
     wide.refine_position_radius = 4;
     wide.refine_angle_steps = 2;
-    shape_matcher wide_matcher(wide);
+    gradient_matcher wide_matcher(wide);
     wide_matcher.set_template(model);
     check_location(wide_matcher.match(rotated), 54.0, 49.0, 30.0);
 
@@ -411,10 +412,10 @@ void test_refine_options()
     // doubled coarse position at the coarse angle. That is valid input and must
     // run, but it can only succeed when the coarse level already landed on the
     // answer, so the pose itself is not guaranteed here.
-    shape_match_options pinned;
+    gradient_match_options pinned;
     pinned.refine_position_radius = 0;
     pinned.refine_angle_steps = 0;
-    shape_matcher pinned_matcher(pinned);
+    gradient_matcher pinned_matcher(pinned);
     pinned_matcher.set_template(model);
     const auto pinned_result = best_of(pinned_matcher.match(rotated));
     require(std::isfinite(pinned_result.score) && pinned_result.score >= 0.0
@@ -422,16 +423,16 @@ void test_refine_options()
             "Zero-radius refine must produce a finite score in range");
 
     // Out-of-range neighborhoods are rejected up front.
-    using setter = void (*)(shape_match_options&);
+    using setter = void (*)(gradient_match_options&);
     const setter invalid[] = {
-        [](shape_match_options& o) { o.refine_position_radius = 257; },
-        [](shape_match_options& o) { o.refine_angle_steps = 4095; },
+        [](gradient_match_options& o) { o.refine_position_radius = 257; },
+        [](gradient_match_options& o) { o.refine_angle_steps = 4095; },
     };
     for (const auto bad : invalid)
     {
-        shape_match_options options;
+        gradient_match_options options;
         bad(options);
-        require_throws<std::invalid_argument>([&] { shape_matcher rejected(options); });
+        require_throws<std::invalid_argument>([&] { gradient_matcher rejected(options); });
     }
 }
 
@@ -441,31 +442,31 @@ void test_edge_count_threshold()
     const auto source = scene(model, 54.0, 49.0, 30.0);
 
     // Default keeps the provable floor: drop only boxes holding no edge at all.
-    shape_matcher defaults;
+    gradient_matcher defaults;
     require(defaults.options().edge_count_threshold == 0,
             "Edge count threshold must default to 0");
     defaults.set_template(model);
     check_location(defaults.match(source), 54.0, 49.0, 30.0);
 
     // 1 asks for the same floor the default already applies.
-    shape_match_options one;
+    gradient_match_options one;
     one.edge_count_threshold = 1;
-    shape_matcher one_matcher(one);
+    gradient_matcher one_matcher(one);
     one_matcher.set_template(model);
     check_location(one_matcher.match(source), 54.0, 49.0, 30.0);
 
     // A bar no bounding box can reach filters every candidate out of the scan.
-    shape_match_options impossible;
+    gradient_match_options impossible;
     impossible.edge_count_threshold = 1000;
-    shape_matcher none(impossible);
+    gradient_matcher none(impossible);
     none.set_template(model);
     require(none.match(source).empty(),
             "An unreachable edge count threshold must reject every candidate");
 
     // Out-of-range thresholds are refused up front.
-    shape_match_options too_high;
+    gradient_match_options too_high;
     too_high.edge_count_threshold = 1000001;
-    require_throws<std::invalid_argument>([&] { shape_matcher rejected(too_high); });
+    require_throws<std::invalid_argument>([&] { gradient_matcher rejected(too_high); });
 }
 
 // The object is placed hard against each corner so refine()'s candidate
@@ -486,14 +487,14 @@ void test_direct_refine()
     const auto model = pattern();
     const auto placed = scene(model, 48.0, 44.0, 0.0);
 
-    shape_match_options options;
+    gradient_match_options options;
     options.pyramid_levels = 3;
     options.rotation_min_degrees = -15.0;
     options.rotation_max_degrees = 15.0;
     options.rotation_step_degrees = 1.0;
     options.candidate_count = 64;
 
-    shape_match_options direct_options = options;
+    gradient_match_options direct_options = options;
     direct_options.direct_refine = true;
 
     const auto ms = [](auto since) {
@@ -506,7 +507,7 @@ void test_direct_refine()
     // The first run warms the page cache and the rotation cache; time the rest.
     for (int run = 0; run < 21; ++run)
     {
-        shape_matcher progressive(options);
+        gradient_matcher progressive(options);
         progressive.set_template(model);
         const auto t0 = std::chrono::steady_clock::now();
         const auto r1 = best_of(progressive.match(placed));
@@ -514,7 +515,7 @@ void test_direct_refine()
         if (run > 0) { progressive_total += elapsed0; progressive_angle = r1.angle_degrees; }
         check_location(r1, 48.0, 44.0, 0.0);
 
-        shape_matcher direct_matcher(direct_options);
+        gradient_matcher direct_matcher(direct_options);
         direct_matcher.set_template(model);
         const auto t1 = std::chrono::steady_clock::now();
         const auto r2 = best_of(direct_matcher.match(placed));
@@ -539,7 +540,7 @@ void test_serialisation()
 {
     const auto path = std::string("vf_serialisation_test.bin");
 
-    shape_match_options saved_options;
+    gradient_match_options saved_options;
     saved_options.pyramid_levels = 3;
     saved_options.rotation_min_degrees = -45.0;
     saved_options.rotation_max_degrees = 45.0;
@@ -551,7 +552,7 @@ void test_serialisation()
     const auto model = pattern();
     const auto placed = scene(model, 54.0, 49.0, 30.0);
 
-    shape_matcher original(saved_options);
+    gradient_matcher original(saved_options);
     original.set_template(model);
     const auto expected = best_of(original.match(placed));
     const auto expected_corners = original.rotated_template_corners();
@@ -559,7 +560,7 @@ void test_serialisation()
 
     // A default-constructed matcher carries none of the saved settings, so the
     // loaded options can only come from the file.
-    shape_matcher restored;
+    gradient_matcher restored;
     require(!restored.has_template(), "Fresh matcher unexpectedly has a template");
     restored.load(path);
     require(restored.has_template(), "Template not restored");
@@ -581,7 +582,7 @@ void test_serialisation()
     require(actual_corners.size() == expected_corners.size(), "corner count differs after load");
     for (std::size_t i = 0; i < actual_corners.size(); ++i)
         require(std::memcmp(&actual_corners[i], &expected_corners[i],
-                            sizeof(shape_rotation_corners)) == 0,
+                            sizeof(gradient_rotation_corners)) == 0,
                 "rotation corners differ after load");
     std::cout << "serialisation round trip: score=" << actual.score << " center="
               << actual.x << "," << actual.y << " angle="
@@ -589,7 +590,7 @@ void test_serialisation()
               << " angles=" << actual_corners.size() << "\n";
 
     // Saving with no template is a caller mistake, not a file problem.
-    shape_matcher empty;
+    gradient_matcher empty;
     bool threw = false;
     try { empty.save(path); } catch (const std::logic_error&) { threw = true; }
     require(threw, "save() without a template did not throw");
@@ -658,9 +659,9 @@ void test_multi_object()
             board.data()[i] = (std::max)(board.data()[i], piece.data()[i]);
     }
 
-    shape_match_options options;  // max_matches 8, radius = half diagonal, 30 degrees
+    gradient_match_options options;  // max_matches 8, radius = half diagonal, 30 degrees
     const double radius = std::hypot(model.width() / 2.0, model.height() / 2.0);
-    shape_matcher matcher(options);
+    gradient_matcher matcher(options);
     matcher.set_template(model);
     const auto found = matcher.match(board);
     std::cout << "multi object: returned " << found.size() << " of 4" << '\n';
@@ -698,10 +699,10 @@ void test_multi_object()
 
     // Suppress on position alone, whatever the angle: a frame-wide radius plus
     // a full circle threshold leaves only the single best hit.
-    shape_match_options collapsed_options = options;
+    gradient_match_options collapsed_options = options;
     collapsed_options.nms_radius = 4096;
     collapsed_options.nms_angle_degrees = 360.0;
-    shape_matcher collapsed_matcher(collapsed_options);
+    gradient_matcher collapsed_matcher(collapsed_options);
     collapsed_matcher.set_template(model);
     const auto collapsed = collapsed_matcher.match(board);
     std::cout << "multi object: angle-blind suppression -> " << collapsed.size() << '\n';
@@ -709,10 +710,10 @@ void test_multi_object()
 
     // Now let the angle decide: only an exact angle match may suppress, so the
     // four differently turned objects survive a radius that covers the frame.
-    shape_match_options angle_options = options;
+    gradient_match_options angle_options = options;
     angle_options.nms_radius = 4096;
     angle_options.nms_angle_degrees = 0.0;
-    shape_matcher angle_matcher(angle_options);
+    gradient_matcher angle_matcher(angle_options);
     angle_matcher.set_template(model);
     const auto kept = angle_matcher.match(board);
     std::cout << "multi object: angle-only suppression -> " << kept.size() << '\n';
@@ -721,7 +722,7 @@ void test_multi_object()
 void test_border_object()
 {
     const auto model = pattern();
-    shape_matcher matcher;
+    gradient_matcher matcher;
     matcher.set_template(model);
     const struct
     {
@@ -757,8 +758,8 @@ int main()
     // Unbuffered, so a hard abort inside a checked path still shows which test
     // was running instead of losing the buffered lines.
     std::cout << std::unitbuf;
-    static_assert(std::is_nothrow_move_constructible_v<visionforge::v1::shape_matcher>);
-    static_assert(std::is_standard_layout_v<visionforge::v1::shape_match_result>);
+    static_assert(std::is_nothrow_move_constructible_v<visionforge::v1::shape_matching::gradient_matcher>);
+    static_assert(std::is_standard_layout_v<visionforge::v1::shape_matching::gradient_match_result>);
     try { test_matching(); test_result_corners(); test_rotation_corners();
           test_full_rotation_range(); test_refine_options(); test_edge_count_threshold();
           test_border_object();

@@ -154,7 +154,7 @@
                         <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
                             <Setter Property="Visibility" Value="Visible"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsShapeMatchingSelected}" Value="False">
+                                <DataTrigger Binding="{Binding IsGradientMatchingSelected}" Value="False">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                             </Style.Triggers>
@@ -173,7 +173,7 @@
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsShapeMatchingSelected}" Value="False">
+                                <DataTrigger Binding="{Binding IsGradientMatchingSelected}" Value="False">
                                     <Setter Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                             </Style.Triggers>

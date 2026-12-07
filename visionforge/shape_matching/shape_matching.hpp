@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-namespace visionforge::v1
+namespace visionforge::v1::shape_matching
 {
-struct shape_match_options
+struct gradient_match_options
 {
     // Includes the original image. One level searches the original image directly.
     // Every template level must be at least 5 x 5.
@@ -97,7 +97,7 @@ struct shape_match_options
 // don't-care rectangle are dropped while the template is registered, so they
 // never enter the model and never vote in score(). The coordinates are level
 // 0 pixels; the filter scales them per pyramid level.
-struct shape_match_rect
+struct gradient_match_rect
 {
     int x = 0;
     int y = 0;
@@ -105,13 +105,13 @@ struct shape_match_rect
     int height = 0;
 };
 
-struct shape_match_point
+struct gradient_match_point
 {
     double x = 0.0;
     double y = 0.0;
 };
 
-struct shape_match_result
+struct gradient_match_result
 {
     bool found = false;
     // Template center in original source-image pixels; valid when found is true.
@@ -124,39 +124,39 @@ struct shape_match_result
     // Names refer to the unrotated template corners, and follow its rotation.
     // Bounds use pixel centers: (0, 0) through (width - 1, height - 1).
     // Draw in order: top_left, top_right, bottom_right, bottom_left, top_left.
-    shape_match_point top_left;
-    shape_match_point top_right;
-    shape_match_point bottom_left;
-    shape_match_point bottom_right;
+    gradient_match_point top_left;
+    gradient_match_point top_right;
+    gradient_match_point bottom_left;
+    gradient_match_point bottom_right;
 };
 
 // The template's own corner box at one rotation angle, relative to the template
-// center rather than any source image. Add a center (for example shape_match_result::x/y)
+// center rather than any source image. Add a center (for example gradient_match_result::x/y)
 // to place it on an image.
-struct shape_rotation_corners
+struct gradient_rotation_corners
 {
     double angle_degrees = 0.0;
     // Names refer to the unrotated template corners, and follow its rotation.
     // Bounds use pixel centers: (0, 0) through (width - 1, height - 1).
-    shape_match_point top_left;
-    shape_match_point top_right;
-    shape_match_point bottom_left;
-    shape_match_point bottom_right;
+    gradient_match_point top_left;
+    gradient_match_point top_right;
+    gradient_match_point bottom_left;
+    gradient_match_point bottom_right;
 };
 
-class shape_matcher
+class gradient_matcher
 {
 public:
-    using shared_shape_matcher = std::shared_ptr<shape_matcher>;
-    using shared_const_shape_matcher = std::shared_ptr<const shape_matcher>;
-    using unique_shape_matcher = std::unique_ptr<shape_matcher>;
+    using shared_gradient_matcher = std::shared_ptr<gradient_matcher>;
+    using shared_const_gradient_matcher = std::shared_ptr<const gradient_matcher>;
+    using unique_gradient_matcher = std::unique_ptr<gradient_matcher>;
 
-    visionforge_shape_api explicit shape_matcher(const shape_match_options& options = {});
-    visionforge_shape_api ~shape_matcher() noexcept;
-    visionforge_shape_api shape_matcher(const shape_matcher& other);
-    visionforge_shape_api shape_matcher& operator=(const shape_matcher& other);
-    visionforge_shape_api shape_matcher(shape_matcher&& other) noexcept;
-    visionforge_shape_api shape_matcher& operator=(shape_matcher&& other) noexcept;
+    visionforge_shape_api explicit gradient_matcher(const gradient_match_options& options = {});
+    visionforge_shape_api ~gradient_matcher() noexcept;
+    visionforge_shape_api gradient_matcher(const gradient_matcher& other);
+    visionforge_shape_api gradient_matcher& operator=(const gradient_matcher& other);
+    visionforge_shape_api gradient_matcher(gradient_matcher&& other) noexcept;
+    visionforge_shape_api gradient_matcher& operator=(gradient_matcher&& other) noexcept;
 
     // Extracts and owns template features; does not retain the input image.
     // Precomputes every rotation's features and corner box once, so match() reuses them.
@@ -167,26 +167,26 @@ public:
     // ignored; dropping everything leaves extract()'s four-feature minimum to
     // report it.
     visionforge_shape_api void set_template(const image& template_image,
-                                            const std::vector<shape_match_rect>& dont_care);
+                                            const std::vector<gradient_match_rect>& dont_care);
     visionforge_shape_api void clear_template() noexcept;
     [[nodiscard]] visionforge_shape_api bool has_template() const noexcept;
-    [[nodiscard]] visionforge_shape_api shape_match_options options() const noexcept;
+    [[nodiscard]] visionforge_shape_api gradient_match_options options() const noexcept;
     // Applies a new option bundle in place. load() deliberately replaces the
     // constructor's options with the file's (see load()), so a caller that wants
     // its own bundle back after restoring a template from a file needs this.
     // The template model is already built, so values that would disagree with it
     // (pyramid level count, rotation angle set) are rejected outright.
-    visionforge_shape_api void set_options(const shape_match_options& value);
+    visionforge_shape_api void set_options(const gradient_match_options& value);
     // Returns every distinct object found, best score first. Each result has
     // passed minimum_score and non-maximum suppression, so the same object
     // detected at several positions or angles appears once. Empty means nothing
     // matched. Raises logic_error before a template is set and invalid_argument
     // for a bad source or options.
-    [[nodiscard]] visionforge_shape_api std::vector<shape_match_result> match(const image& source) const;
+    [[nodiscard]] visionforge_shape_api std::vector<gradient_match_result> match(const image& source) const;
 
     // One entry per configured rotation angle, in the order match() searches them.
     // Empty when no template is set. Corners are relative to the template center.
-    [[nodiscard]] visionforge_shape_api std::vector<shape_rotation_corners> rotated_template_corners() const;
+    [[nodiscard]] visionforge_shape_api std::vector<gradient_rotation_corners> rotated_template_corners() const;
 
     // Writes everything set_template() computed: the options, the per-level
     // template features and the whole rotation cache. A matcher restored by

@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace visionforge::v1
+namespace visionforge::v1::shape_matching
 {
 namespace
 {
@@ -209,10 +209,10 @@ struct rotated_model
     double min_y;
     double max_y;
     std::vector<feature> features;
-    shape_match_point top_left;
-    shape_match_point top_right;
-    shape_match_point bottom_left;
-    shape_match_point bottom_right;
+    gradient_match_point top_left;
+    gradient_match_point top_right;
+    gradient_match_point bottom_left;
+    gradient_match_point bottom_right;
 };
 
 struct candidate
@@ -294,7 +294,7 @@ std::size_t parallel_for(std::size_t count, std::size_t threads,
     return pool.size() + 1;
 }
 
-void validate_options(const shape_match_options& value)
+void validate_options(const gradient_match_options& value)
 {
     if (value.pyramid_levels == 0 || value.pyramid_levels > 16
         || value.candidate_count == 0 || value.candidate_count > 256
@@ -333,7 +333,7 @@ void validate_options(const shape_match_options& value)
         throw std::invalid_argument("Rotation range has too many angle candidates");
 }
 
-std::vector<double> make_angles(const shape_match_options& options)
+std::vector<double> make_angles(const gradient_match_options& options)
 {
     const double span = options.rotation_max_degrees - options.rotation_min_degrees;
     const auto steps = static_cast<std::size_t>(std::floor(span / options.rotation_step_degrees));
@@ -807,7 +807,7 @@ gradient_map lazy_gradients(const plane& input, double threshold,
 // position range, the rotated feature extent, and one extra pixel.
 std::vector<region_box> visit_regions(const std::vector<candidate>& parents,
                                       const std::vector<rotated_model>& rotated,
-                                      const shape_match_options& settings, int scale)
+                                      const gradient_match_options& settings, int scale)
 {
     int min_fx = std::numeric_limits<int>::max();
     int min_fy = std::numeric_limits<int>::max();
@@ -892,8 +892,8 @@ std::uint32_t edge_count(const gradient_map& map, int x0, int y0, int x1, int y1
 // trade-off, not a proof, and it can hide a real match.
 
 model_level extract(const plane& input, double center_x, double center_y,
-                    const shape_match_options& options,
-                    const std::vector<shape_match_rect>& dont_care, double scale)
+                    const gradient_match_options& options,
+                    const std::vector<gradient_match_rect>& dont_care, double scale)
 {
     model_level result{center_x, center_y, center_x, center_y, {}};
     const auto map = gradients(input, options.gradient_threshold);
@@ -950,7 +950,7 @@ std::vector<rotated_model> rotations(const model_level& model, const std::vector
         const double extent_x = std::abs(c) * model.half_width + std::abs(s) * model.half_height;
         const double extent_y = std::abs(s) * model.half_width + std::abs(c) * model.half_height;
         rotated_model rotated{-extent_x, extent_x, -extent_y, extent_y, {}};
-        const auto rotate_corner = [&](double x, double y) -> shape_match_point {
+        const auto rotate_corner = [&](double x, double y) -> gradient_match_point {
             return {c * x - s * y, s * x + c * y};
         };
         rotated.top_left = rotate_corner(-model.half_width, -model.half_height);
@@ -1103,7 +1103,7 @@ double cutoff(const std::vector<candidate>& list, std::size_t capacity)
 
 std::vector<candidate> full_search(const gradient_map& map, const model_level& model,
                                  const std::vector<rotated_model>& rotated,
-                                 const shape_match_options& options, std::size_t capacity)
+                                 const gradient_match_options& options, std::size_t capacity)
 {
     std::vector<candidate> result;
     // Resolved once: every one of these used to be re-read per candidate, and
@@ -1246,7 +1246,7 @@ std::vector<candidate> full_search(const gradient_map& map, const model_level& m
 // scale is how many finest-level pixels one coarse pixel is worth: 2 when
 // dropping a single level, 2^(level) on a direct hop to the finest level.
 std::vector<candidate> refine(const gradient_map& map, const std::vector<rotated_model>& rotated,
-                              const std::vector<candidate>& coarse, const shape_match_options& options,
+                              const std::vector<candidate>& coarse, const gradient_match_options& options,
                               int scale)
 {
     std::vector<candidate> result;
@@ -1289,9 +1289,9 @@ std::vector<candidate> refine(const gradient_map& map, const std::vector<rotated
 }
 }
 
-struct shape_matcher::impl
+struct gradient_matcher::impl
 {
-    shape_match_options settings;
+    gradient_match_options settings;
     std::vector<double> angles;
     std::vector<model_level> model;
     // Rotated features and corner boxes, precomputed by set_template:
@@ -1299,19 +1299,19 @@ struct shape_matcher::impl
     // this instead of rebuilding every rotation on each call.
     std::vector<std::vector<rotated_model>> rotated_levels;
 
-    explicit impl(const shape_match_options& options) : settings(options)
+    explicit impl(const gradient_match_options& options) : settings(options)
     {
         validate_options(settings);
         angles = make_angles(settings);
     }
 };
 
-shape_matcher::shape_matcher(const shape_match_options& options)
+gradient_matcher::gradient_matcher(const gradient_match_options& options)
     : impl_(std::make_unique<impl>(options)) {}
-shape_matcher::~shape_matcher() noexcept = default;
-shape_matcher::shape_matcher(const shape_matcher& other)
+gradient_matcher::~gradient_matcher() noexcept = default;
+gradient_matcher::gradient_matcher(const gradient_matcher& other)
     : impl_(other.impl_ ? std::make_unique<impl>(*other.impl_) : nullptr) {}
-shape_matcher& shape_matcher::operator=(const shape_matcher& other)
+gradient_matcher& gradient_matcher::operator=(const gradient_matcher& other)
 {
     if (this != &other)
     {
@@ -1320,19 +1320,19 @@ shape_matcher& shape_matcher::operator=(const shape_matcher& other)
     }
     return *this;
 }
-shape_matcher::shape_matcher(shape_matcher&& other) noexcept = default;
-shape_matcher& shape_matcher::operator=(shape_matcher&& other) noexcept = default;
+gradient_matcher::gradient_matcher(gradient_matcher&& other) noexcept = default;
+gradient_matcher& gradient_matcher::operator=(gradient_matcher&& other) noexcept = default;
 
-void shape_matcher::set_template(const image& template_image)
+void gradient_matcher::set_template(const image& template_image)
 {
-    set_template(template_image, std::vector<shape_match_rect>{});
+    set_template(template_image, std::vector<gradient_match_rect>{});
 }
 
-void shape_matcher::set_template(const image& template_image,
-                                 const std::vector<shape_match_rect>& dont_care)
+void gradient_matcher::set_template(const image& template_image,
+                                 const std::vector<gradient_match_rect>& dont_care)
 {
     if (!impl_)
-        impl_ = std::make_unique<impl>(shape_match_options{});
+        impl_ = std::make_unique<impl>(gradient_match_options{});
     const auto level_count = impl_->settings.pyramid_levels;
     const auto levels = pyramid(template_image, level_count);
     std::vector<model_level> model;
@@ -1356,7 +1356,7 @@ void shape_matcher::set_template(const image& template_image,
     impl_->rotated_levels.swap(rotated_levels);
 }
 
-void shape_matcher::clear_template() noexcept
+void gradient_matcher::clear_template() noexcept
 {
     if (impl_)
     {
@@ -1368,7 +1368,7 @@ void shape_matcher::clear_template() noexcept
 // matcher file serialisation
 //
 // Fixed width and little-endian on purpose: size_t is 8 bytes on x64 and 4 on
-// x86, so dumping shape_match_options as raw bytes would make a file written
+// x86, so dumping gradient_match_options as raw bytes would make a file written
 // by one build unreadable by the other. Every field is written at an explicit
 // width instead, which also makes the format independent of the struct layout.
 // ---------------------------------------------------------------------------
@@ -1462,7 +1462,7 @@ struct bin_reader
     }
 };
 
-void write_options(std::vector<std::uint8_t>& out, const shape_match_options& value)
+void write_options(std::vector<std::uint8_t>& out, const gradient_match_options& value)
 {
     put_u64(out, static_cast<std::uint64_t>(value.pyramid_levels));
     put_f64(out, value.rotation_min_degrees);
@@ -1486,9 +1486,9 @@ void write_options(std::vector<std::uint8_t>& out, const shape_match_options& va
     put_u64(out, static_cast<std::uint64_t>(value.max_matches));
 }
 
-shape_match_options read_options(bin_reader& reader, std::uint32_t version)
+gradient_match_options read_options(bin_reader& reader, std::uint32_t version)
 {
-    shape_match_options value;
+    gradient_match_options value;
     const auto pyramid_levels = reader.u64();
     value.pyramid_levels = static_cast<std::size_t>(pyramid_levels);
     value.rotation_min_degrees = reader.f64();
@@ -1556,7 +1556,7 @@ std::size_t checked_count(std::uint64_t claimed, std::uint64_t limit, const char
 }
 } // namespace
 
-void shape_matcher::save(const std::string& path) const
+void gradient_matcher::save(const std::string& path) const
 {
     if (!has_template())
         throw std::logic_error("No template to save");
@@ -1610,7 +1610,7 @@ void shape_matcher::save(const std::string& path) const
         throw std::runtime_error("Failed to write '" + path + "'");
 }
 
-void shape_matcher::load(const std::string& path)
+void gradient_matcher::load(const std::string& path)
 {
     std::ifstream file(path, std::ios::binary);
     if (!file)
@@ -1716,7 +1716,7 @@ void shape_matcher::load(const std::string& path)
 // untouched. With a registered template the model is fixed, so the pyramid
 // level count and rotation angle count must still agree with it; without one
 // the settings and angle list just move together.
-void shape_matcher::set_options(const shape_match_options& value)
+void gradient_matcher::set_options(const gradient_match_options& value)
 {
     if (!impl_)
         throw std::logic_error("Matcher is in a moved-from state");
@@ -1739,15 +1739,15 @@ void shape_matcher::set_options(const shape_match_options& value)
     impl_->angles = make_angles(value);
 }
 
-bool shape_matcher::has_template() const noexcept { return impl_ && !impl_->model.empty(); }
-shape_match_options shape_matcher::options() const noexcept
+bool gradient_matcher::has_template() const noexcept { return impl_ && !impl_->model.empty(); }
+gradient_match_options gradient_matcher::options() const noexcept
 {
-    return impl_ ? impl_->settings : shape_match_options{};
+    return impl_ ? impl_->settings : gradient_match_options{};
 }
 
-std::vector<shape_rotation_corners> shape_matcher::rotated_template_corners() const
+std::vector<gradient_rotation_corners> gradient_matcher::rotated_template_corners() const
 {
-    std::vector<shape_rotation_corners> result;
+    std::vector<gradient_rotation_corners> result;
     if (!impl_ || impl_->rotated_levels.empty())
         return result;
     // Level 0 is the original template resolution, which callers draw against.
@@ -1759,7 +1759,7 @@ std::vector<shape_rotation_corners> shape_matcher::rotated_template_corners() co
     return result;
 }
 
-std::vector<shape_match_result> shape_matcher::match(const image& source) const
+std::vector<gradient_match_result> gradient_matcher::match(const image& source) const
 {
     if (!has_template())
         throw std::logic_error("Set a template before matching");
@@ -1848,7 +1848,7 @@ std::vector<shape_match_result> shape_matcher::match(const image& source) const
 
     // Candidates come back sorted by score, so the first kept result is the best
     // one and everything afterwards is compared against what was kept.
-    std::vector<shape_match_result> results;
+    std::vector<gradient_match_result> results;
     results.reserve((std::min)(settings.max_matches, candidates.size()));
     for (const auto& candidate : candidates)
     {
@@ -1884,7 +1884,7 @@ std::vector<shape_match_result> shape_matcher::match(const image& source) const
         if (duplicate)
             continue;
         const auto& bounds = (*rotated)[candidate.angle];
-        const auto translate = [&](const shape_match_point& point) -> shape_match_point {
+        const auto translate = [&](const gradient_match_point& point) -> gradient_match_point {
             return {candidate.x + point.x, candidate.y + point.y};
         };
         results.push_back({true, candidate.x, candidate.y, degrees, candidate.score,

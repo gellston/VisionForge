@@ -1,6 +1,15 @@
 ﻿# VisionForge
 
-C++17 이미지 및 shape matching 라이브러리입니다. 공개 API는 `visionforge::v1` 네임스페이스에 있습니다.
+C++17 이미지 및 형상 매칭(shape matching) 라이브러리입니다.
+
+매칭 알고리즘은 한 대분류(shape matching: 템플릿과 원본의 도형을 대조하는 계열) 안에 두 구현으로 나뉩니다.
+
+| 대분류 | 하위 구현 | 클래스 | 원리 |
+| --- | --- | --- | --- |
+| `shape matching` | gradient correlation | `visionforge::v1::shape_matching::gradient_matching::gradient_matcher` | 방향별 그래디언트 값을 대조 |
+| `shape matching` | distance transform | `visionforge::v1::shape_matching::gradient_matching::chamfer_matcher` | 엣지까지의 거리(챔퍼 거리)를 대조 |
+
+이미지 API는 `visionforge::v1`, 매칭 API는 `visionforge::v1::shape_matching::gradient_matching` 네임스페이스에 있습니다.
 
 ## DLL 연결
 
@@ -94,13 +103,13 @@ int main()
 }
 ```
 
-## shape_matcher
+## gradient_matcher (shape_matching)
 
 헤더: [`visionforge/shape_matching/shape_matching.hpp`](visionforge/shape_matching/shape_matching.hpp)
 
 템플릿과 원본 이미지에서 gradient 방향이 일치하는 위치와 회전을 찾아 가장 높은 점수의 결과 한 개를 반환합니다.
 솔루션의 `shape_matching` 프로젝트를 빌드하면 `shape_matching.dll`과 `shape_matching.lib`가 생성됩니다.
-`image`와 같은 `visionforge::v1` 네임스페이스를 사용합니다.
+`image`(`visionforge::v1`)와는 별도로 `visionforge::v1::shape_matching` 네임스페이스를 사용합니다.
 
 사용하는 프로젝트의 추가 포함 디렉터리에 `visionforge/image/`와 `visionforge/shape_matching/`를 지정하고, `image.lib`와 `shape_matching.lib`를 연결합니다.
 실행 파일 옆에 같은 구성의 `image.dll`, `shape_matching.dll`을 배치합니다.
@@ -111,29 +120,29 @@ int main()
 #include "shape_matching.hpp"
 
 // 찾은 객체 전부를 점수 내림차순으로 돌려줍니다. 빈 벡터면 아무것도 없습니다.
-std::vector<visionforge::v1::shape_match_result> find_shape(
+std::vector<visionforge::v1::shape_matching::gradient_match_result> find_shape(
     const visionforge::v1::image& template_image,
     const visionforge::v1::image& source)
 {
-    visionforge::v1::shape_match_options options;
+    visionforge::v1::shape_matching::gradient_match_options options;
     options.pyramid_levels = 3;             // 원본 포함: 원본, 1/2, 1/4
     options.rotation_min_degrees = -45.0;
     options.rotation_max_degrees = 45.0;
     options.rotation_step_degrees = 5.0;
     options.minimum_score = 0.7;
 
-    visionforge::v1::shape_matcher matcher(options);
+    visionforge::v1::shape_matching::gradient_matcher matcher(options);
     matcher.set_template(template_image);   // 픽셀 데이터가 채워진 템플릿
     return matcher.match(source);
 }
 ```
 
-같은 템플릿으로 여러 영상을 검사하려면 `shape_matcher`를 유지하고 `match()`를 반복 호출합니다.
+같은 템플릿으로 여러 영상을 검사하려면 `gradient_matcher`를 유지하고 `match()`를 반복 호출합니다.
 `set_template()`은 특징을 내부에 저장하므로 입력 템플릿의 수명에 의존하지 않습니다.
 
 ### 옵션
 
-| `shape_match_options`   | 기본값      | 설명                                         |
+| `gradient_match_options`   | 기본값      | 설명                                         |
 | ----------------------- | -------- | ------------------------------------------ |
 | `pyramid_levels`        | `3`      | 원본을 포함한 피라미드 레벨 수. 1~16           |
 | `rotation_min_degrees`  | `-180.0` | 탐색 시작 각도                                   |
@@ -191,16 +200,16 @@ Gaussian 필터는 피라미드를 축소할 때 앨리어싱을 줄이는 용�
 작거나 특징이 약한 템플릿은 `pyramid_levels` 또는 `gradient_threshold`를 낮춰 사용합니다.
 탐색 시 회전된 템플릿의 전체 사각형이 원본 영상 안에 들어와야 합니다.
 
-| `shape_match_result` | 설명                                    |
+| `gradient_match_result` | 설명                                    |
 | -------------------- | ------------------------------------- |
 | `found`              | 최종 점수가 `minimum_score` 이상이면 `true`    |
 | `x`, `y`             | 원본 영상에서 템플릿 중심 좌표. `found=true`일 때 사용 |
 | `angle_degrees`      | 선택된 회전 각도. `found=true`일 때 사용         |
 | `score`              | 0~1의 gradient 방향 일치 점수                |
-| `top_left`, `top_right` | 회전된 템플릿의 좌상단·우상단 좌표 (`shape_match_point`) |
-| `bottom_left`, `bottom_right` | 회전된 템플릿의 좌하단·우하단 좌표 (`shape_match_point`) |
+| `top_left`, `top_right` | 회전된 템플릿의 좌상단·우상단 좌표 (`gradient_match_point`) |
+| `bottom_left`, `bottom_right` | 회전된 템플릿의 좌하단·우하단 좌표 (`gradient_match_point`) |
 
-`match()`는 **찾은 객체 전부**를 `std::vector<shape_match_result>`로 반환합니다. 점수가 높은 순이며,
+`match()`는 **찾은 객체 전부**를 `std::vector<gradient_match_result>`로 반환합니다. 점수가 높은 순이며,
 비어 있으면 아무것도 찾지 못한 것입니다. 각 원소는 이미 `minimum_score`를 통과했으므로 `found`는 항상 `true`입니다.
 
 한 오브젝트가 여러 위치·각도로 중복 검출되는 것을 막기 위해 **비최대 억제(NMS)**를 적용합니다.
@@ -217,7 +226,7 @@ auto matches = matcher.match(source);
 for (const auto& m : matches)
     std::cout << m.x << ',' << m.y << " @" << m.angle_degrees << " score=" << m.score << '\n';
 
-shape_match_options options;
+gradient_match_options options;
 options.max_matches = 1;      // 예전처럼 최고 1개만
 options.nms_radius = 40;       // 손으로 지정한 중심 반경
 options.nms_angle_degrees = 10.0;   // 10° 이내만 같은 객체로 취급
@@ -243,11 +252,11 @@ options.nms_angle_degrees = 10.0;   // 10° 이내만 같은 객체로 취급
 `rotated_template_corners()`는 등록한 템플릿을 각 후보 각도로 회전한 모서리 좌표를 반환합니다.
 탐색에 사용하는 순서 그대로 각도 한 개당 항목 하나이며, 템플릿이 없으면 빈 목록입니다.
 
-| `shape_rotation_corners` | 설명                                          |
+| `gradient_rotation_corners` | 설명                                          |
 | ------------------------ | ------------------------------------------- |
 | `angle_degrees`          | 이 모서리가 대응하는 회전 각도                        |
-| `top_left`, `top_right`  | 회전된 좌상단·우상단 좌표 (`shape_match_point`)         |
-| `bottom_left`, `bottom_right` | 회전된 좌하단·우하단 좌표 (`shape_match_point`)    |
+| `top_left`, `top_right`  | 회전된 좌상단·우상단 좌표 (`gradient_match_point`)         |
+| `bottom_left`, `bottom_right` | 회전된 좌하단·우하단 좌표 (`gradient_match_point`)    |
 
 좌표는 **원본 영상이 아니라 템플릿 중심 기준**입니다. 어느 영상 위에 그릴지 정하려면 중심 좌표를 더합니다.
 
@@ -263,7 +272,7 @@ for (const auto& box : boxes)
 }
 ```
 
-`shape_match_result`의 네 꼭짓점은 이미 원본 영상 좌표로 번역된 값이라 그대로 그릴 수 있고,
+`gradient_match_result`의 네 꼭짓점은 이미 원본 영상 좌표로 번역된 값이라 그대로 그릴 수 있고,
 `rotated_template_corners()`의 항목에 중심을 더하면 같은 좌표가 됩니다.
 
 ### 캐시 동작
@@ -276,7 +285,7 @@ for (const auto& box : boxes)
 메모리는 레벨 수 × 각도 수 × 특징 수에 비례합니다. 기본 옵션(3레벨, 72각도, 특징 최대 512)에서
 레벨당 최대 약 1.1 MiB이므로, `maximum_features`를 크게 올리면 캐시 크기도 그만큼 커집니다.
 
-스마트 포인터 별칭은 `shape_matcher::shared_shape_matcher`, `shared_const_shape_matcher`, `unique_shape_matcher`입니다.
+스마트 포인터 별칭은 `gradient_matcher::shared_gradient_matcher`, `shared_const_gradient_matcher`, `unique_gradient_matcher`입니다.
 
 ### 템플릿 저장/불러오기
 
@@ -285,11 +294,11 @@ for (const auto& box : boxes)
 매칭을 시작하며, `has_template()`도 `true`가 됩니다.
 
 ```cpp
-shape_matcher matcher(options);
+gradient_matcher matcher(options);
 matcher.set_template(template_image);
 matcher.save("template.vfm");          // 옵션 + 템플릿 특징 + 회전 캐시
 
-shape_matcher restored;                // 기본 옵션
+gradient_matcher restored;                // 기본 옵션
 restored.load("template.vfm");         // 파일의 옵션으로 교체됨
 auto matches = restored.match(source);  // set_template() 없이 바로 동작 (벡터)
 ```

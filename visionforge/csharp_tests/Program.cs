@@ -85,7 +85,7 @@ namespace VisionForgeTests
             return Image.FromBytes(96, 88, 1, pixels);
         }
 
-        private static void CheckLocation(ShapeMatchResult match, double x, double y,
+        private static void CheckLocation(GradientMatchResult match, double x, double y,
                                           double angle, string label)
         {
             checks++;
@@ -161,8 +161,8 @@ namespace VisionForgeTests
         // ---- 옵션 1:1 라운드트립 ----
         private static void TestOptions()
         {
-            Console.WriteLine("== shape_match_options 1:1 ==");
-            var options = new ShapeMatchOptions
+            Console.WriteLine("== gradient_match_options 1:1 ==");
+            var options = new GradientMatchOptions
             {
                 PyramidLevels = 4,
                 RotationMinDegrees = -15.0,
@@ -180,7 +180,7 @@ namespace VisionForgeTests
                 NmsRadius = 40,
                 NmsAngleDegrees = 12.5,
             };
-            using var matcher = new ShapeMatcher(options);
+            using var matcher = new GradientMatcher(options);
             var loaded = matcher.Options;
             Require(loaded.PyramidLevels == 4, "PyramidLevels == 4 (got " + loaded.PyramidLevels + ")");
             Require(loaded.RotationMinDegrees == -15.0 && loaded.RotationMaxDegrees == 15.0
@@ -199,7 +199,7 @@ namespace VisionForgeTests
         private static void TestExceptions()
         {
             Console.WriteLine("== 예외 ==");
-            using (var matcher = new ShapeMatcher())
+            using (var matcher = new GradientMatcher())
             {
                 try
                 {
@@ -214,8 +214,8 @@ namespace VisionForgeTests
             }
             try
             {
-                var bad = new ShapeMatchOptions { PyramidLevels = 0 };
-                using var matcher = new ShapeMatcher(bad);
+                var bad = new GradientMatchOptions { PyramidLevels = 0 };
+                using var matcher = new GradientMatcher(bad);
                 Require(false, "pyramid_levels=0 은 예외");
             }
             catch (ArgumentException ex)
@@ -229,7 +229,7 @@ namespace VisionForgeTests
         {
             Console.WriteLine("== match ==");
             var model = Pattern();
-            var options = new ShapeMatchOptions
+            var options = new GradientMatchOptions
             {
                 PyramidLevels = 3,
                 RotationMinDegrees = -45.0,
@@ -237,7 +237,7 @@ namespace VisionForgeTests
                 RotationStepDegrees = 5.0,
                 MinimumScore = 0.65,
             };
-            using var matcher = new ShapeMatcher(options);
+            using var matcher = new GradientMatcher(options);
             matcher.SetTemplate(model);
             Require(matcher.HasTemplate, "SetTemplate 후 HasTemplate");
 
@@ -283,8 +283,8 @@ namespace VisionForgeTests
             board.Dispose();
             board = Image.FromBytes(96, 88, 1, boardPixels);
 
-            var multiOptions = new ShapeMatchOptions();
-            using var multi = new ShapeMatcher(multiOptions);
+            var multiOptions = new GradientMatchOptions();
+            using var multi = new GradientMatcher(multiOptions);
             multi.SetTemplate(model);
             var found = multi.Match(board);
             Console.WriteLine("  multi object: " + found.Length + "건 리턴");
@@ -316,7 +316,7 @@ namespace VisionForgeTests
             try
             {
                 var model = Pattern();
-                var options = new ShapeMatchOptions
+                var options = new GradientMatchOptions
                 {
                     PyramidLevels = 3,
                     RotationMinDegrees = -45.0,
@@ -328,7 +328,7 @@ namespace VisionForgeTests
                 };
                 var scene = Scene(model, 54.0, 49.0, 30.0);
 
-                using (var original = new ShapeMatcher(options))
+                using (var original = new GradientMatcher(options))
                 {
                     original.SetTemplate(model);
                     var expected = original.Match(scene);
@@ -336,7 +336,7 @@ namespace VisionForgeTests
                     original.Save(path);
                     Require(File.Exists(path), "파일 생성 (" + new FileInfo(path).Length + " bytes)");
 
-                    using var restored = new ShapeMatcher();
+                    using var restored = new GradientMatcher();
                     restored.Load(path);
                     Require(restored.HasTemplate, "Load 후 템플릿 복원");
                     var loadedOptions = restored.Options;
@@ -354,7 +354,7 @@ namespace VisionForgeTests
                     }
                 }
 
-                using (var restored = new ShapeMatcher())
+                using (var restored = new GradientMatcher())
                 {
                     try
                     {

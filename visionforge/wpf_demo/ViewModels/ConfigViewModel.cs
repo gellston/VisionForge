@@ -5,7 +5,7 @@ using VisionForgeDemo.Services;
 
 namespace VisionForgeDemo.ViewModels
 {
-    // 설정 뷰 모델. ShapeMatchOptions 는 평범한 클래스라 그대로 바인딩할 수 없으므로
+    // 설정 뷰 모델. GradientMatchOptions 는 평범한 클래스라 그대로 바인딩할 수 없으므로
     // 속성 하나하나를 노출한다. 적용 시점에 한 묶음으로 만들어 서비스에 넘긴다 —
     // 옵션은 네이티브에서 생성 후 변경할 수 없기 때문이다.
     public sealed class ConfigViewModel : BindableBase
@@ -52,11 +52,11 @@ namespace VisionForgeDemo.ViewModels
         public DelegateCommand ApplyOptionsCommand =>
             _applyOptionsCommand ??= new DelegateCommand(() =>
             {
-                // 폼에 없는 필드는 new ShapeMatchOptions() 기본값(1,1,0)으로 되살아나
+                // 폼에 없는 필드는 new GradientMatchOptions() 기본값(1,1,0)으로 되살아나
                 // 검증된 설정(search_step 2 / angle_scan_step 4)이 적용 때마다 무효화된다.
                 // 현재 서비스 값을 그대로 이월한다.
                 var cur = _matcher.CurrentOptions;
-                var next = new ShapeMatchOptions
+                var next = new GradientMatchOptions
                 {
                     SearchStep = cur.SearchStep,
                     AngleScanStep = cur.AngleScanStep,
@@ -116,7 +116,7 @@ namespace VisionForgeDemo.ViewModels
                 }
             });
 
-        // ---- 15개 옵션 (shape_match_options 과 1:1) ----
+        // ---- 15개 옵션 (gradient_match_options 과 1:1) ----
         public uint PyramidLevels { get => _pyramidLevels; set => SetProperty(ref _pyramidLevels, value); }
         public double RotationMinDegrees { get => _rotationMinDegrees; set => SetProperty(ref _rotationMinDegrees, value); }
         public double RotationMaxDegrees { get => _rotationMaxDegrees; set => SetProperty(ref _rotationMaxDegrees, value); }

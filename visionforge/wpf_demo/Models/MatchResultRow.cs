@@ -8,7 +8,7 @@ namespace VisionForgeDemo.Models
     // 만들어 두면 View 는 XAML 바인딩만 한다 (코드 비하인드에 그림 로직 없음).
     public sealed class MatchResultRow
     {
-        public MatchResultRow(ShapeMatchResult match)
+        public MatchResultRow(GradientMatchResult match)
         {
             Match = match;
             Center = match.X.ToString("0.0") + ", " + match.Y.ToString("0.0");
@@ -41,7 +41,7 @@ namespace VisionForgeDemo.Models
             BlX = match.BottomLeft.X - 3;  BlY = match.BottomLeft.Y - 3;
         }
 
-        public ShapeMatchResult Match { get; private set; }
+        public GradientMatchResult Match { get; private set; }
         public string Center { get; private set; }
         public string Angle { get; private set; }
         public string Score { get; private set; }

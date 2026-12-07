@@ -9,6 +9,7 @@
 #include <vector>
 
 using namespace visionforge::v1;
+using namespace visionforge::v1::shape_matching;
 using clock_type = std::chrono::steady_clock;
 
 namespace
@@ -137,7 +138,7 @@ int run_benchmark(int argc, char** argv)
                 pyramid_levels, refine_position_radius, refine_angle_steps,
                 edge_count_threshold, direct_refine ? 1 : 0);
 
-    shape_match_options options;
+    gradient_match_options options;
     options.rotation_min_degrees = rotation_min;
     options.rotation_max_degrees = rotation_max;
     options.rotation_step_degrees = rotation_step;
@@ -146,7 +147,7 @@ int run_benchmark(int argc, char** argv)
     options.refine_angle_steps = refine_angle_steps;
     options.edge_count_threshold = edge_count_threshold;
     options.direct_refine = direct_refine;
-    shape_matcher matcher(options);
+    gradient_matcher matcher(options);
 
     double set_template_total = 0.0;
     for (std::size_t i = 0; i < runs; ++i)
@@ -157,7 +158,7 @@ int run_benchmark(int argc, char** argv)
     }
     std::printf("set_template : %10.3f ms (avg over %zu runs)\n", set_template_total / runs, runs);
 
-    std::vector<shape_match_result> matches;
+    std::vector<gradient_match_result> matches;
     double match_total = 0.0;
     double min_match = 1e18;
     double max_match = 0.0;
