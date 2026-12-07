@@ -50,8 +50,15 @@ namespace VisionForgeDemo.ViewModels
         public DelegateCommand ApplyOptionsCommand =>
             _applyOptionsCommand ??= new DelegateCommand(() =>
             {
+                // 폼에 없는 필드는 new ShapeMatchOptions() 기본값(1,1,0)으로 되살아나
+                // 검증된 설정(search_step 2 / angle_scan_step 4)이 적용 때마다 무효화된다.
+                // 현재 서비스 값을 그대로 이월한다.
+                var cur = _matcher.CurrentOptions;
                 var next = new ShapeMatchOptions
                 {
+                    SearchStep = cur.SearchStep,
+                    AngleScanStep = cur.AngleScanStep,
+                    ParallelThreads = cur.ParallelThreads,
                     PyramidLevels = PyramidLevels,
                     RotationMinDegrees = RotationMinDegrees,
                     RotationMaxDegrees = RotationMaxDegrees,
