@@ -248,6 +248,11 @@ namespace VisionForgeDemo.Services
                     catch { restored = false; }
                 }
 
+                // Load() 는 파일의 옵션까지 되살려 방금 만든 fresh 의 옵션을
+                // 덮어쓴다(최대 검출수 등이 파일 값으로 되돌아간다). 복원 뒤에
+                // 사용자가 적용한 옵션을 한 번 더 넣는다.
+                _matcher.Options = next;
+
                 RaiseStateChanged();
                 return restored ? null : "옵션 적용됨 (템플릿은 다시 등록해야 합니다)";
             }

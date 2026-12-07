@@ -162,6 +162,12 @@ public:
     visionforge_shape_api void clear_template() noexcept;
     [[nodiscard]] visionforge_shape_api bool has_template() const noexcept;
     [[nodiscard]] visionforge_shape_api shape_match_options options() const noexcept;
+    // Applies a new option bundle in place. load() deliberately replaces the
+    // constructor's options with the file's (see load()), so a caller that wants
+    // its own bundle back after restoring a template from a file needs this.
+    // The template model is already built, so values that would disagree with it
+    // (pyramid level count, rotation angle set) are rejected outright.
+    visionforge_shape_api void set_options(const shape_match_options& value);
     // Returns every distinct object found, best score first. Each result has
     // passed minimum_score and non-maximum suppression, so the same object
     // detected at several positions or angles appears once. Empty means nothing

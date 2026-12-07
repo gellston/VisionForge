@@ -1695,6 +1695,33 @@ void shape_matcher::load(const std::string& path)
     impl_ = std::move(next);
 }
 
+// Validates first and commits last, so a rejected bundle leaves the matcher
+// untouched. With a registered template the model is fixed, so the pyramid
+// level count and rotation angle count must still agree with it; without one
+// the settings and angle list just move together.
+void shape_matcher::set_options(const shape_match_options& value)
+{
+    if (!impl_)
+        throw std::logic_error("Matcher is in a moved-from state");
+    validate_options(value);
+    if (impl_->model.empty())
+    {
+        impl_->settings = value;
+        impl_->angles = make_angles(value);
+        return;
+    }
+    if (value.pyramid_levels != impl_->model.size())
+        throw std::invalid_argument(
+            "pyramid_levels does not match the registered template's level count");
+    const auto expected_angles = make_angles(value).size();
+    for (const auto& level : impl_->rotated_levels)
+        if (level.size() != expected_angles)
+            throw std::invalid_argument(
+                "rotation range does not match the registered template's angles");
+    impl_->settings = value;
+    impl_->angles = make_angles(value);
+}
+
 bool shape_matcher::has_template() const noexcept { return impl_ && !impl_->model.empty(); }
 shape_match_options shape_matcher::options() const noexcept
 {

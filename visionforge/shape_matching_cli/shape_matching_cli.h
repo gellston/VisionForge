@@ -298,6 +298,30 @@ namespace VisionForge
                 visionforge::v1::shape_matcher* matcher = alive();
                 return from_native(matcher->options());
             }
+            void set(ShapeMatchOptions^ value)
+            {
+                if (value == nullptr)
+                    throw gcnew System::ArgumentNullException("value");
+                const visionforge::v1::shape_match_options native_options = to_native(value);
+                // 네이티브 예외가 관리형 경계를 넘으면 C# 에서 잡히지 않으므로
+                // 생성자와 같은 방식으로 번역한다.
+                try
+                {
+                    alive()->set_options(native_options);
+                }
+                catch (const std::invalid_argument& error)
+                {
+                    throw gcnew System::ArgumentException(gcnew System::String(error.what()));
+                }
+                catch (const std::logic_error& error)
+                {
+                    throw gcnew System::InvalidOperationException(gcnew System::String(error.what()));
+                }
+                catch (const std::exception& error)
+                {
+                    throw gcnew System::Exception(gcnew System::String(error.what()));
+                }
+            }
         }
 
         // 찾은 객체 전부를 점수 내림차순으로 돌려준다. 비어 있으면 못 찾은 것이다.
