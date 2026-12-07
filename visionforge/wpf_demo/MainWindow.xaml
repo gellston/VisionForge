@@ -5,11 +5,13 @@
         xmlns:vm="clr-namespace:VisionForgeDemo.ViewModels"
         prism:ViewModelLocator.AutoWireViewModel="True"
         Title="{Binding Title}" Width="1180" Height="800"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Background="#FF1E1E1E" Foreground="#FFF1F1F1">
     <Window.Resources>
         <!-- 접혔을 때는 세로 탭, 펼쳤을 때는 가로 한 줄로 표시하는 메뉴 항목 글자. -->
         <Style x:Key="MenuButtonText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#FFCCCCCC"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="12,0,12,0"/>
@@ -28,7 +30,7 @@
         </Style>
 
         <!-- 메뉴 항목 버튼: 선택된 항목은 강조 바와 밝은 배경을 받는다. -->
-        <Style x:Key="MenuButton" TargetType="Button">
+        <Style x:Key="MenuButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#FFCCCCCC"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -47,10 +49,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#FF2D2D30"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#FF3E3E42"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#FF37373D"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#FF094771"/>
                                 <Setter TargetName="SelectedBar" Property="Visibility" Value="Visible"/>
                                 <Setter Property="Foreground" Value="#FFFFFFFF"/>
                             </DataTrigger>
@@ -62,17 +64,17 @@
     </Window.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#FFF4F4F4" BorderBrush="#FFDDDDDD"
+        <Border DockPanel.Dock="Top" Background="#FF2D2D30" BorderBrush="#FF3F3F46"
                 BorderThickness="0,0,0,1" Padding="10,6">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14"
                            VerticalAlignment="Center" Margin="0,0,16,0"/>
-                <TextBlock Text="{Binding StatusText}" Foreground="#FF555555"
+                <TextBlock Text="{Binding StatusText}" Foreground="#FFCCCCCC"
                            VerticalAlignment="Center"/>
             </StackPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="#FFF4F4F4" BorderBrush="#FFDDDDDD"
+        <Border DockPanel.Dock="Bottom" Background="#FF2D2D30" BorderBrush="#FF3F3F46"
                 BorderThickness="0,1,0,0" Padding="8,4">
             <TextBlock Text="{Binding SummaryText}"/>
         </Border>
@@ -84,7 +86,8 @@
             </Grid.ColumnDefinitions>
 
             <!-- 좌측 감지 알고리즘 메뉴. 접히면 항목들이 세로 탭으로 남는다. -->
-            <Border Grid.Column="0" Background="#FF252526" Padding="0,4,0,4">
+            <Border Grid.Column="0" Background="#FF252526" BorderBrush="#FF3F3F46"
+                    BorderThickness="0,0,1,0" Padding="0,4,0,4">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Width" Value="160"/>
@@ -101,7 +104,7 @@
                             Background="Transparent" Foreground="#FFCCCCCC"
                             BorderThickness="0" Height="30" FontSize="14" Cursor="Hand">
                         <Button.Style>
-                            <Style TargetType="Button">
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                 <Setter Property="Content" Value="«"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMenuExpanded}" Value="False">
@@ -112,7 +115,7 @@
                         </Button.Style>
                     </Button>
 
-                    <TextBlock Text="감지 알고리즘" Foreground="#FF8A8A8A" FontSize="11"
+                    <TextBlock Text="감지 알고리즘" Foreground="#FFB3B3B3" FontSize="11"
                                Margin="12,8,12,4">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -162,7 +165,7 @@
                     </TabItem>
                 </TabControl>
 
-                <Border Background="#FFF9F9F9">
+                <Border Background="#FF1E1E1E">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed"/>

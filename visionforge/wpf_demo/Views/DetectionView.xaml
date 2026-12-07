@@ -16,7 +16,7 @@
         <DockPanel Grid.Column="0" Margin="4,4,0,4">
             <DockPanel DockPanel.Dock="Top" Margin="2,0,2,6">
                 <TextBlock DockPanel.Dock="Left" FontWeight="Bold" Text="이미지 목록"/>
-                <TextBlock DockPanel.Dock="Right" Foreground="#FF555555"
+                <TextBlock DockPanel.Dock="Right" Foreground="#FFB3B3B3"
                            Text="{Binding Files.Count}"/>
             </DockPanel>
             <Button DockPanel.Dock="Bottom" Content="이미지 열기 (다중)"
@@ -28,14 +28,14 @@
 
         <!-- ================= 중앙: 이미지 뷰어 ================= -->
         <DockPanel Grid.Column="1" Margin="4">
-            <Border DockPanel.Dock="Top" BorderBrush="#FFCCCCCC" BorderThickness="0,0,0,1"
+            <Border DockPanel.Dock="Top" BorderBrush="#FF3F3F46" BorderThickness="0,0,0,1"
                     Padding="0,0,0,6" Margin="0,0,0,6">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Button Content="검출 실행" Command="{Binding RunMatchCommand}"
                                 Padding="14,4" FontWeight="Bold"/>
                         <TextBlock VerticalAlignment="Center" Margin="10,0,0,0"
-                                   Foreground="#FF777777" FontSize="11"
+                                   Foreground="#FFB3B3B3" FontSize="11"
                                    Text="템플릿은 설정 탭에서 지정합니다"/>
                     </StackPanel>
                     <!-- 확대/축소: 맞춤(뷰포트에 꽉 차게), 1:1, 그리고 Ctrl+휠도 된다 -->
@@ -50,16 +50,16 @@
                                 Padding="8,4" Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding Zoom, StringFormat={}{0:P0}}"
                                    VerticalAlignment="Center" Margin="6,0,0,0"
-                                   Foreground="#FF555555"/>
+                                   Foreground="#FFCCCCCC"/>
                     </StackPanel>
                     <!-- HintText 는 이 뷰의 유일한 피드백 채널이다 — 바인딩이 없으면
                          버튼이 눌러도 아무 반응이 없다. -->
                     <TextBlock Text="{Binding HintText}" Margin="2,6,0,0"
-                               Foreground="#FF333333" FontSize="12" TextWrapping="Wrap"/>
+                               Foreground="#FFCCCCCC" FontSize="12" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
-            <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Background="#FF808080">
+            <Border BorderBrush="#FF3F3F46" BorderThickness="1" Background="#FF1E1E1E">
                 <!-- Ctrl+휠 = 커서 기준 확대축소(OnViewportWheel), 그 외 휠은 스크롤.
                      SizeChanged 로 뷰포트 실측치를 VM 에 넘겨 맞춤 계산에 쓴다. -->
                 <ScrollViewer x:Name="Viewport"
@@ -88,7 +88,7 @@
         <DockPanel Grid.Column="2" Margin="4">
             <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Margin="2,0,2,6" Text="검출 결과"/>
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedSummary}"
-                       TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#FF555555"/>
+                       TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#FFB3B3B3"/>
             <ListView ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
                 <ListView.View>
                     <GridView>

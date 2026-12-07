@@ -10,7 +10,7 @@
          우: 회전 보정 크롭 미리보기 + 무시 영역 박스 드래그 → [템플릿 등록]
          높이를 고정한 것은 페이지의 ScrollViewer 안에서 뷰포트 측정이
          무한 컨텐츠가 되지 않도록 하기 위함이다. -->
-    <Border Background="#FFF7F7F7" BorderBrush="#FFCCCCCC" BorderThickness="1" Padding="6">
+    <Border Background="#FF252526" BorderBrush="#FF3F3F46" BorderThickness="1" Padding="6">
         <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -26,23 +26,23 @@
                         Padding="10,4" Margin="6,0,0,0"/>
                 <Button Content="ROI 초기화" Command="{Binding ClearRoiCommand}"
                         Padding="10,4" Margin="6,0,0,0"/>
-                <Border BorderBrush="#FFDDDDDD" BorderThickness="1,0,0,0" Margin="10,2,8,2"/>
+                <Border BorderBrush="#FF3F3F46" BorderThickness="1,0,0,0" Margin="10,2,8,2"/>
                 <Button Content="−" Command="{Binding ZoomOutCommand}" Padding="10,4"/>
                 <Button Content="+" Command="{Binding ZoomInCommand}" Padding="10,4" Margin="6,0,0,0"/>
                 <Button Content="맞춤" Command="{Binding FitCommand}" Padding="8,4" Margin="6,0,0,0"/>
                 <Button Content="1:1" Command="{Binding ActualCommand}" Padding="8,4" Margin="6,0,0,0"/>
                 <TextBlock Text="{Binding Zoom, StringFormat={}{0:P0}}"
-                           VerticalAlignment="Center" Margin="6,0,0,0" Foreground="#FF555555"/>
+                           VerticalAlignment="Center" Margin="6,0,0,0" Foreground="#FFCCCCCC"/>
             </StackPanel>
             <TextBlock Text="{Binding HintText}" VerticalAlignment="Center"
-                       Margin="12,0,0,0" Foreground="#FF333333" FontSize="12"
+                       Margin="12,0,0,0" Foreground="#FFCCCCCC" FontSize="12"
                        TextTrimming="CharacterEllipsis"/>
         </DockPanel>
 
         <!-- 도구 모음 2: 회전 -->
         <DockPanel Grid.Row="1" Margin="0,0,0,6">
             <TextBlock DockPanel.Dock="Left" Text="{Binding RoiReadout}"
-                       VerticalAlignment="Center" MinWidth="210" Foreground="#FF555555"/>
+                       VerticalAlignment="Center" MinWidth="210" Foreground="#FFCCCCCC"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="10,0,0,0">
                 <TextBlock Text="회전" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <Slider Width="220" Minimum="-180" Maximum="180" TickFrequency="0.5"
@@ -54,7 +54,7 @@
                          VerticalAlignment="Center"/>
                 <TextBlock Text="°" VerticalAlignment="Center" Margin="2,0,0,0"/>
             </StackPanel>
-            <TextBlock VerticalAlignment="Center" Foreground="#FF777777" FontSize="11"
+            <TextBlock VerticalAlignment="Center" Foreground="#FFB3B3B3" FontSize="11"
                        Text="회전 값은 템플릿을 잘라낸 뒤 되돌릴 각도입니다 — 템플릿은 항상 축 정렬(회전 보정)로 저장됩니다."/>
         </DockPanel>
 
@@ -67,7 +67,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- 좌: 소스 뷰어 -->
-            <Border Grid.Column="0" BorderBrush="#FFCCCCCC" BorderThickness="1" Background="#FF808080">
+            <Border Grid.Column="0" BorderBrush="#FF3F3F46" BorderThickness="1" Background="#FF1E1E1E">
                 <ScrollViewer x:Name="Viewport"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Auto"
@@ -103,14 +103,14 @@
                 </ScrollViewer>
             </Border>
 
-            <GridSplitter Grid.Column="1" Width="5" Background="#FFDDDDDD"/>
+            <GridSplitter Grid.Column="1" Width="5" Background="#FF3F3F46"/>
 
             <!-- 우: 크롭 미리보기 + 무시 영역 -->
             <DockPanel Grid.Column="2" Margin="8,0,0,0">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <TextBlock FontWeight="Bold" DockPanel.Dock="Left" Text="템플릿 미리보기 (회전 보정)"/>
                     <TextBlock Text="{Binding TemplateInfo}" DockPanel.Dock="Right"
-                               Foreground="#FF555555" HorizontalAlignment="Right"/>
+                               Foreground="#FFCCCCCC" HorizontalAlignment="Right"/>
                 </DockPanel>
 
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
@@ -123,10 +123,10 @@
                 </StackPanel>
 
                 <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11"
-                           Foreground="#FF777777" Margin="0,4,0,0"
+                           Foreground="#FFB3B3B3" Margin="0,4,0,0"
                            Text="미리보기 위에서 드래그하면 무시 영역(don't care) 박스가 생깁니다. 무시 영역은 특징 계산에서 제외되므로 검은 트레이 가장자리 같은 배경을 넣을 때 씁니다."/>
 
-                <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Background="#FFFFFFFF"
+                <Border BorderBrush="#FF3F3F46" BorderThickness="1" Background="#FFFFFFFF"
                         VerticalAlignment="Top" HorizontalAlignment="Stretch" MaxHeight="380">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto" Padding="2">
