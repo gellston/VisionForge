@@ -143,8 +143,9 @@
             </Border>
 
             <!-- 오른쪽 전체 뷰: 선택된 알고리즘에 따라 바뀐다.
-                 새 알고리즘은 MainViewModel.Algorithms 에 항목을 더하고,
-                 여기에 그 뷰와 전환 조건을 연결하면 된다. -->
+             새 알고리즘은 MainViewModel.Algorithms 에 항목을 더하고,
+             MainViewModel 에 Region 등록, 여기에 탭 전용 TabControl 과
+             전환 조건을 연결하면 된다 (채퍼 = 이 아래 두 번째 TabControl). -->
             <Grid Grid.Column="1">
                 <!-- 인라인 Style은 암묵 스타일을 완전히 대체한다: BasedOn 으로
                      App.xaml 의 TabControl 스타일(배경=#1B1B1B 등)을 물려받지 않으면
@@ -168,14 +169,39 @@
                     </TabItem>
                 </TabControl>
 
+                <!-- 챔퍼 매칭: 그라디언트 탭과 같은 구조(검출/설정)를 다른 Region 으로. -->
+                <TabControl>
+                    <TabControl.Style>
+                        <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChamferMatchingSelected}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TabControl.Style>
+                    <TabItem Header="검출">
+                        <ContentControl prism:RegionManager.RegionName="ChamferDetectionRegion"/>
+                    </TabItem>
+                    <TabItem Header="설정">
+                        <ContentControl prism:RegionManager.RegionName="ChamferConfigRegion"/>
+                    </TabItem>
+                </TabControl>
+
                 <Border Background="{StaticResource Vf.Editor}">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsGradientMatchingSelected}" Value="False">
+                                <!-- 준비 중 표시: 두 알고리즘이 모두 선택되지 않았을 때만. -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsGradientMatchingSelected}" Value="False"/>
+                                        <Condition Binding="{Binding IsChamferMatchingSelected}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
                                     <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
+                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>

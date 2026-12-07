@@ -11,24 +11,32 @@ namespace VisionForgeDemo.ViewModels
     public sealed class MainViewModel : BindableBase
     {
         private readonly IMatcherService _matcher;
+        private readonly IChamferMatcherService _chamfer;
         private string _title = "VisionForge Detection Demo";
         private string _statusText = "이미지를 열어 시작하세요";
         private string _summaryText = "검출 결과 없음";
 
-        public MainViewModel(IRegionManager regionManager, IMatcherService matcher)
+        public MainViewModel(IRegionManager regionManager, IMatcherService matcher,
+                             IChamferMatcherService chamfer)
         {
             _matcher = matcher;
+            _chamfer = chamfer;
             _matcher.StateChanged += RefreshFromService;
+            _chamfer.StateChanged += RefreshFromService;
 
             // 좌측 알고리즘 메뉴: 감지 알고리즘이 늘어나면 여기에 항목을 추가하고,
             // 해당 항목이 가리키는 전체 뷰를 셸에 연결한다 (지금은 Gradient Matching).
             Algorithms.Add(new AlgorithmEntry("gradient_matching", "Gradient Matching"));
+            Algorithms.Add(new AlgorithmEntry("chamfer_matching", "Chamfer Matching"));
             SelectedAlgorithm = Algorithms[0];
             Algorithms[0].IsSelected = true;
 
             // 두 뷰를 자기 Region 에 채운다. 뷰는 컨테이너가 만든다.
             regionManager.RegisterViewWithRegion("DetectionRegion", typeof(Views.DetectionView));
             regionManager.RegisterViewWithRegion("ConfigRegion", typeof(Views.ConfigView));
+            // 챔퍼 매칭: 같은 구조의 뷰를 별도 Region 에 채운다.
+            regionManager.RegisterViewWithRegion("ChamferDetectionRegion", typeof(Views.ChamferDetectionView));
+            regionManager.RegisterViewWithRegion("ChamferConfigRegion", typeof(Views.ChamferConfigView));
 
         }
 
@@ -51,11 +59,13 @@ namespace VisionForgeDemo.ViewModels
             {
                 if (SetProperty(ref _selectedAlgorithm, value))
                     RaisePropertyChanged(nameof(IsGradientMatchingSelected));
+                    RaisePropertyChanged(nameof(IsChamferMatchingSelected));
             }
         }
 
         // 셸이 보여줄 뷰의 기준. 새 알고리즘이 오면 여기 대신 일반적인 판정으로 바꾼다.
         public bool IsGradientMatchingSelected => SelectedAlgorithm?.Key == "gradient_matching";
+        public bool IsChamferMatchingSelected => SelectedAlgorithm?.Key == "chamfer_matching";
 
         private DelegateCommand _toggleMenuCommand;
         public DelegateCommand ToggleMenuCommand => _toggleMenuCommand ??=
@@ -98,9 +108,14 @@ namespace VisionForgeDemo.ViewModels
 
         private void RefreshFromService()
         {
-            StatusText = _matcher.HasTemplate
-                ? "템플릿 등록됨" + (_matcher.HasSource ? " / 이미지 로드됨" : "")
-                : (_matcher.HasSource ? "이미지 로드됨 / 템플릿 미등록" : "이미지를 열어 시작하세요");
+            // 선택된 알고리즘의 서비스 상태를 보여준다 — 두 서비스가 각자
+            // StateChanged 를 보내므로 현재 탭 기준으로 고른다.
+            var active = IsChamferMatchingSelected
+                ? (_chamfer.HasTemplate, _chamfer.HasSource)
+                : (_matcher.HasTemplate, _matcher.HasSource);
+            StatusText = active.Item1
+                ? "템플릿 등록됨" + (active.Item2 ? " / 이미지 로드됨" : "")
+                : (active.Item2 ? "이미지 로드됨 / 템플릿 미등록" : "이미지를 열어 시작하세요");
         }
     }
 }
