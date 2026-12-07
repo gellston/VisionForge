@@ -146,9 +146,12 @@
                  새 알고리즘은 MainViewModel.Algorithms 에 항목을 더하고,
                  여기에 그 뷰와 전환 조건을 연결하면 된다. -->
             <Grid Grid.Column="1">
+                <!-- 인라인 Style은 암묵 스타일을 완전히 대체한다: BasedOn 으로
+                     App.xaml 의 TabControl 스타일(배경=#1B1B1B 등)을 물려받지 않으면
+                     배경이 WPF 기본 밝은색으로 되돌아와 뷰 틈이 흰 띠로 남는다. -->
                 <TabControl>
                     <TabControl.Style>
-                        <Style TargetType="TabControl">
+                        <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
                             <Setter Property="Visibility" Value="Visible"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsShapeMatchingSelected}" Value="False">
