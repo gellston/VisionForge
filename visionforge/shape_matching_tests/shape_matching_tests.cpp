@@ -796,6 +796,36 @@ void test_chamfer()
     std::cout << "chamfer: all checks passed\n";
 }
 
+void test_chamfer_crop_border()
+{
+    // 검은 700^2 위 흰 L자(회전 비대칭 — 정사각형은 180° 짝이 동점이 되어
+    // 자세 검증이 흐려진다). 크롭 경계는 흰 영역(전경)을 가로지르는데 그
+    // '자른 줄'은 소스에 없는 유령 엣지다 — 구버전은 경계 전경을 윤곽으로
+    // 세워 ceiling 거리(4px)가 점수를 ~0.82까지 떨어뜨렸다(기본 임계 0.7에서
+    // 후보가 부실해지는 재현 수단이기도 하다).
+    image scene(700, 700, 1);
+    auto put = [&](int x, int y)
+    {
+        scene.data()[static_cast<std::size_t>(y) * scene.stride() + x] = 255;
+    };
+    for (int y = 100; y < 200; ++y)          // 가로 막대
+        for (int x = 100; x < 450; ++x) put(x, y);
+    for (int y = 100; y < 450; ++y)          // 세로 막대
+        for (int x = 100; x < 200; ++x) put(x, y);
+    const auto template_image = scene.crop(60, 60, 200, 200);
+
+    chamfer_matcher matcher;   // 기본 옵션: minimum_score 0.7, ceiling 4
+    matcher.set_template(template_image);
+    const auto matches = matcher.match(scene);
+    require(!matches.empty(), "cropped chamfer template must match at default threshold");
+    const double score = matches[0].score;
+    std::cout << "chamfer crop-border: center=" << matches[0].x << ',' << matches[0].y
+              << " angle=" << matches[0].angle_degrees << " score=" << score << '\n';
+    require(score >= 0.9, "crop-border phantom edges must not depress the score");
+    require(std::hypot(matches[0].x - 159.5, matches[0].y - 159.5) <= 2.0,
+            "cropped chamfer template must land on its true pose");
+}
+
 int main()
 {
 #ifdef _MSC_VER
@@ -821,6 +851,7 @@ int main()
           test_serialisation();
           test_validation();
           test_chamfer();
+          test_chamfer_crop_border();
     }
     catch (const std::exception& error)
     {

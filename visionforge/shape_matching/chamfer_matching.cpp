@@ -106,11 +106,14 @@ std::vector<unsigned char> edge_map(const gray_image& gray, int threshold)
             const auto idx = static_cast<std::size_t>(y * w + x);
             if (binary[idx] == 0)
                 continue;
-            const bool on_border = x == 0 || y == 0 || x == w - 1 || y == h - 1;
-            const bool touches_background = on_border
-                || binary[idx - 1] == 0 || binary[idx + 1] == 0
-                || (y > 0 && binary[idx - static_cast<std::size_t>(w)] == 0)
-                || (y < h - 1 && binary[idx + static_cast<std::size_t>(w)] == 0);
+            // 크롭 경계의 전경 픽셀은 윤곽으로 세우지 않는다 — 그 경계선은 소스에
+            // 없는 유령 엣지다(자른 줄은 객체 가장자리가 아니라 템플릿 테두리).
+            // 경계 접한 전경은 주변 정보가 없어 판단 불가이므로 윤곽에서 제외한다.
+            const bool interior = x > 0 && x < w - 1 && y > 0 && y < h - 1;
+            const bool touches_background = interior
+                && (binary[idx - 1] == 0 || binary[idx + 1] == 0
+                    || binary[idx - static_cast<std::size_t>(w)] == 0
+                    || binary[idx + static_cast<std::size_t>(w)] == 0);
             if (touches_background)
                 contour[idx] = 255;
         }
@@ -695,9 +698,18 @@ std::vector<chamfer_match_result> chamfer_matcher::match(const image& source) co
         next.reserve(candidates.size());
         for (const scan_candidate& candidate : candidates)
         {
-            scan_candidate best = candidate;
-            const double base_x = candidate.x * upscale_x;
-            const double base_y = candidate.y * upscale_y;
+            // 이 레벨 좌표계로 위치를 먼저 환산하고 이 레벨 필드로 점수를 다시 계산한다.
+            // 코스 필드는 min-pool이라 거리를 과소평가해 점수가 부풀려진다. 그 점수를
+            // 비교 기준으로 쓰면 보정이 항상 패배해 위치가 코스 공간(예: 175칸)에 남고,
+            // 최종 점수는 원본 좌표 밖(-73px 등)을 찍어 전부 0이 된다.
+            const double base_x = std::min(std::max(candidate.x * upscale_x, 0.0),
+                                            static_cast<double>(width) - 1.0);
+            const double base_y = std::min(std::max(candidate.y * upscale_y, 0.0),
+                                            static_cast<double>(height) - 1.0);
+            const std::size_t base_angle = candidate.angle_index;
+            scan_candidate best{ base_angle, base_x, base_y,
+                score_pose(field, width, height, impl_->rotated[base_angle], level_scale,
+                           base_x, base_y, ceiling, impl_->options.scan_points) };
             for (int dy = -radius; dy <= radius; ++dy)
             {
                 for (int dx = -radius; dx <= radius; ++dx)
