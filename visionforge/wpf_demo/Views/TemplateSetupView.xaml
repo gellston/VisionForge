@@ -63,7 +63,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="310"/>
+                <ColumnDefinition Width="*"/>  <!-- 미리보기: 좌측과 50/50 (스플리터로 폭 조정 가능) -->
             </Grid.ColumnDefinitions>
 
             <!-- 좌: 소스 뷰어 -->
@@ -122,14 +122,30 @@
                             Padding="8,4" Margin="6,0,0,0"/>
                 </StackPanel>
 
+                <!-- 미리보기 확대/축소/이동 툴 (뷰 상태만 — 코드 비하인드에서 처리) -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                    <Button Content="−" Click="OnPreviewZoomOut" Padding="10,4"/>
+                    <Button Content="+" Click="OnPreviewZoomIn" Padding="10,4" Margin="6,0,0,0"/>
+                    <Button Content="맞춤" Click="OnPreviewZoomFit" Padding="8,4" Margin="6,0,0,0"/>
+                    <Button Content="1:1" Click="OnPreviewZoomActual" Padding="8,4" Margin="6,0,0,0"/>
+                    <TextBlock x:Name="PreviewZoomText" Text="100%" VerticalAlignment="Center"
+                               Margin="8,0,0,0" Foreground="#FFDADADA"/>
+                    <CheckBox Content="이동 툴" IsChecked="False" Checked="OnPreviewPanToggled"
+                               Unchecked="OnPreviewPanToggled" VerticalAlignment="Center" Margin="14,0,0,0"
+                               ToolTip="켜면 미리보기 드래그 = 화면 이동(팬). 끄면 드래그 = 무시 영역 박스. Ctrl+휠 = 커서 기준 확대/축소."/>
+                </StackPanel>
+
                 <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11"
                            Foreground="#FFB3B3B3" Margin="0,4,0,0"
-                           Text="미리보기 위에서 드래그하면 무시 영역(don't care) 박스가 생깁니다. 무시 영역은 특징 계산에서 제외되므로 검은 트레이 가장자리 같은 배경을 넣을 때 씁니다."/>
+                           Text="미리보기: Ctrl+휠 = 커서 기준 확대/축소. [이동 툴]을 켜면 드래그=화면 이동, 끄면 드래그=무시 영역(don't care) 박스입니다."/>
 
-                <Border BorderBrush="{StaticResource Vf.Line}" BorderThickness="1" Background="{StaticResource Vf.Well}"
+                <Border x:Name="PreviewBox" BorderBrush="{StaticResource Vf.Line}" BorderThickness="1"
+                        Background="{StaticResource Vf.Well}"
                         VerticalAlignment="Top" HorizontalAlignment="Stretch" MaxHeight="380">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Auto" Padding="2">
+                    <ScrollViewer x:Name="PreviewScroll"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto" Padding="2"
+                                  PreviewMouseWheel="OnPreviewWheel">
                         <Canvas x:Name="PreviewRoot"
                                 Width="{Binding TemplatePreviewWidth}"
                                 Height="{Binding TemplatePreviewHeight}">

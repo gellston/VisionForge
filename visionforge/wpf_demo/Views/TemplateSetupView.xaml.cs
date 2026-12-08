@@ -46,10 +46,16 @@ namespace VisionForgeDemo.Views
         private ViewModels.TemplateSetupViewModel ViewModel =>
             DataContext as ViewModels.TemplateSetupViewModel;
 
-        private enum Mode { None, Pan, Roi, Draft }
+        private enum Mode { None, Pan, Roi, Draft, PreviewPan }
         private Mode _mode = Mode.None;
         private Point _panStart;
         private double _panStartOffsetX, _panStartOffsetY;
+
+        // 미리보기 확대/이동은 뷰의 로컬 상태다 — VM 은 무시 영역만 다룬다.
+        private bool _previewPanMode;
+        private double _previewScale = 1.0;
+        private Point _previewPanStart;
+        private double _previewPanOffX, _previewPanOffY;
 
         // 버튼/텍스트박스/슬라이더/스크롤바/리스트 위의 클릭은 개입하지 않는다.
         // (개입하면 캡처를 빼앗아 클릭이 죽는다 — DetectionView 와 같은 결함.)
@@ -82,11 +88,28 @@ namespace VisionForgeDemo.Views
                              pp.X >= 0 && pp.Y >= 0 &&
                              pp.X <= PreviewImage.ActualWidth &&
                              pp.Y <= PreviewImage.ActualHeight;
-            if (inPreview)
+            // 이동 툴이 켜져 있으면 프리뷰 영역 전체(이미지 밖 포함) 드래그 = 팬.
+            // 끄면 기존처럼 이미지 위 드래그 = 무시 영역 박스.
+            var pb = e.GetPosition(PreviewBox);
+            var inBox = vm.TemplatePreview != null &&
+                        pb.X >= 0 && pb.Y >= 0 &&
+                        pb.X <= PreviewBox.ActualWidth && pb.Y <= PreviewBox.ActualHeight;
+            if (inPreview || (_previewPanMode && inBox))
             {
                 CaptureMouse();
-                _mode = Mode.Draft;
-                vm.BeginDraftAt(pp.X, pp.Y);
+                if (_previewPanMode)
+                {
+                    _mode = Mode.PreviewPan;
+                    _previewPanStart = e.GetPosition(PreviewScroll);
+                    _previewPanOffX = PreviewScroll.HorizontalOffset;
+                    _previewPanOffY = PreviewScroll.VerticalOffset;
+                    Cursor = Cursors.SizeAll;
+                }
+                else
+                {
+                    _mode = Mode.Draft;
+                    vm.BeginDraftAt(pp.X, pp.Y);
+                }
                 e.Handled = true;
                 return;
             }
@@ -152,6 +175,13 @@ namespace VisionForgeDemo.Views
                     vm.UpdateRoiGesture(p.X, p.Y);
                     break;
                 }
+                case Mode.PreviewPan:
+                {
+                    var q = e.GetPosition(PreviewScroll);
+                    PreviewScroll.ScrollToHorizontalOffset(_previewPanOffX - (q.X - _previewPanStart.X));
+                    PreviewScroll.ScrollToVerticalOffset(_previewPanOffY - (q.Y - _previewPanStart.Y));
+                    break;
+                }
                 case Mode.Draft:
                 {
                     var p = e.GetPosition(PreviewImage);
@@ -178,7 +208,7 @@ namespace VisionForgeDemo.Views
                         break;
                 }
             }
-            if (_mode == Mode.Pan)
+            if (_mode == Mode.Pan || _mode == Mode.PreviewPan)
                 Cursor = Cursors.Arrow;
             _mode = Mode.None;
             e.Handled = true;
@@ -209,6 +239,77 @@ namespace VisionForgeDemo.Views
                     Viewport.ScrollToHorizontalOffset(sourceX * newScale - cursor.X);
                     Viewport.ScrollToVerticalOffset(sourceY * newScale - cursor.Y);
                 }));
+        }
+
+        // ---- 미리보기 확대/축소/이동 ----
+        // 커서 기준 확대를 위해 LayoutTransform 스케일과 ScrollViewer 오프셋을
+        // 같은 식으로 다룬다(뷰포트 줌과 동일한 계산 — 커서 아래 크롭 좌표 고정).
+        private void ApplyPreviewScale(double scale)
+        {
+            scale = Math.Clamp(scale, 0.1, 16.0);
+            if (Math.Abs(scale - _previewScale) < 1e-9)
+                return;
+            _previewScale = scale;
+            PreviewRoot.LayoutTransform = new ScaleTransform(scale, scale);
+            if (PreviewZoomText != null)
+                PreviewZoomText.Text = (scale * 100).ToString("0") + "%";
+        }
+
+        private void OnPreviewZoomIn(object sender, RoutedEventArgs e)
+            => ApplyPreviewScale(_previewScale * 1.25);
+
+        private void OnPreviewZoomOut(object sender, RoutedEventArgs e)
+            => ApplyPreviewScale(_previewScale / 1.25);
+
+        private void OnPreviewZoomActual(object sender, RoutedEventArgs e)
+        {
+            ApplyPreviewScale(1.0);
+            PreviewScroll.ScrollToHorizontalOffset(0);
+            PreviewScroll.ScrollToVerticalOffset(0);
+        }
+
+        private void OnPreviewZoomFit(object sender, RoutedEventArgs e)
+        {
+            var w = PreviewRoot.Width;
+            var h = PreviewRoot.Height;
+            if (w <= 0 || h <= 0 || PreviewScroll.ViewportWidth <= 0)
+                return;
+            ApplyPreviewScale(Math.Min(PreviewScroll.ViewportWidth / w,
+                                       PreviewScroll.ViewportHeight / h));
+            PreviewScroll.ScrollToHorizontalOffset(0);
+            PreviewScroll.ScrollToVerticalOffset(0);
+        }
+
+        // Ctrl+휠 = 커서 아래 크롭 좌표를 고정한 채 배율만 바꾼다.
+        private void OnPreviewWheel(object sender, MouseWheelEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 ||
+                PreviewRoot.Width <= 0 || PreviewScroll.ViewportWidth <= 0)
+                return;
+            e.Handled = true;
+
+            var cursor = e.GetPosition(PreviewScroll);
+            var oldScale = _previewScale;
+            var newScale = Math.Clamp(e.Delta > 0 ? oldScale * 1.25 : oldScale / 1.25, 0.1, 16.0);
+            if (Math.Abs(newScale - oldScale) < 1e-9)
+                return;
+
+            var contentX = (PreviewScroll.HorizontalOffset + cursor.X) / oldScale;
+            var contentY = (PreviewScroll.VerticalOffset + cursor.Y) / oldScale;
+            ApplyPreviewScale(newScale);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render,
+                new Action(() =>
+                {
+                    PreviewScroll.ScrollToHorizontalOffset(contentX * newScale - cursor.X);
+                    PreviewScroll.ScrollToVerticalOffset(contentY * newScale - cursor.Y);
+                }));
+        }
+
+        private void OnPreviewPanToggled(object sender, RoutedEventArgs e)
+        {
+            _previewPanMode = ((System.Windows.Controls.CheckBox)sender).IsChecked == true;
+            if (!_previewPanMode)
+                Cursor = Cursors.Arrow;
         }
 
         private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
